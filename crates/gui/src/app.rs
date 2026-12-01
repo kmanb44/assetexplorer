@@ -2,7 +2,7 @@
 
 use crate::about::About;
 use crate::classes::ClassesState;
-use crate::list::{container_name, ListState, SortColumn};
+use crate::list::{ListState, SortColumn, container_name};
 use crate::log::{Level, Log};
 use crate::preview::PreviewPane;
 use crate::scene_ui::{SceneAction, SceneState};
@@ -10,7 +10,7 @@ use crate::worker::{Message, Worker};
 use assetexplorer_core::export::{ExportFailure, ExportKind, ExportOptions};
 use assetexplorer_core::scene::files_with_game_objects;
 use assetexplorer_core::{
-    class_counts, Catalog, LoadFailure, LoadOptions, ObjectEntry, TypeTreeDatabase,
+    Catalog, LoadFailure, LoadOptions, ObjectEntry, TypeTreeDatabase, class_counts,
 };
 use eframe::egui::{self, Align, Layout, Sense};
 use egui_extras::{Column, TableBuilder};
@@ -1009,11 +1009,7 @@ impl App {
                 for column in SortColumn::ALL {
                     header.col(|ui| {
                         let arrow = if column == sort {
-                            if ascending {
-                                " ⏶"
-                            } else {
-                                " ⏷"
-                            }
+                            if ascending { " ⏶" } else { " ⏷" }
                         } else {
                             ""
                         };
@@ -1251,10 +1247,10 @@ impl App {
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        if !self.viewer.has_renderer() {
-            if let Some(rs) = frame.wgpu_render_state() {
-                self.viewer.init_renderer(rs);
-            }
+        if !self.viewer.has_renderer()
+            && let Some(rs) = frame.wgpu_render_state()
+        {
+            self.viewer.init_renderer(rs);
         }
         self.handle_messages(&ctx);
         if self.worker.is_busy() {

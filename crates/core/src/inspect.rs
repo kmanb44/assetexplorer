@@ -1,6 +1,6 @@
 //! Indexing a build: load every file in parallel and list object metadata.
 
-use crate::asset_file::{class_name, load_with, AssetFile, LoadOptions};
+use crate::asset_file::{AssetFile, LoadOptions, class_name, load_with};
 use crate::error::{Error, Result};
 use crate::progress::Progress;
 use crate::scan::scan;

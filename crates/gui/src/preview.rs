@@ -3,20 +3,20 @@
 use crate::audio::AudioPlayer;
 use crate::wireframe::Wireframe;
 use assetexplorer_core::export::{
-    audio::{extract_audio, ExtractedAudio},
+    CLASS_AUDIOCLIP, CLASS_MESH, CLASS_SPRITE, CLASS_TEXTASSET, CLASS_TEXTURE2D,
+    audio::{ExtractedAudio, extract_audio},
     dump::{object_json_preview, read_text_asset},
     gltf::write_glb,
     mesh::extract_mesh,
     sprite::decode_sprite,
-    texture::{decode_texture, RgbaImage, TextureInfo},
-    CLASS_AUDIOCLIP, CLASS_MESH, CLASS_SPRITE, CLASS_TEXTASSET, CLASS_TEXTURE2D,
+    texture::{RgbaImage, TextureInfo, decode_texture},
 };
 use assetexplorer_core::scene::{
-    export_scene_glb, SceneExportOptions, SceneExportStats, SceneGraph,
+    SceneExportOptions, SceneExportStats, SceneGraph, export_scene_glb,
 };
 use assetexplorer_core::{Catalog, ObjectEntry};
 use eframe::egui::{self, Color32, ColorImage, Rect, TextureHandle, TextureOptions};
-use egui_model_viewer::{load_glb_bytes, ModelViewer};
+use egui_model_viewer::{ModelViewer, load_glb_bytes};
 use serde_json::Value;
 
 /// Text larger than this is truncated in the viewer.
@@ -260,11 +260,7 @@ fn to_color_image(image: &RgbaImage, channels: [bool; 4], max_side: usize) -> (C
     let (dw, dh) = (w.div_ceil(downscale), h.div_ceil(downscale));
     let only = {
         let on: Vec<usize> = (0..4).filter(|&c| channels[c]).collect();
-        if on.len() == 1 {
-            Some(on[0])
-        } else {
-            None
-        }
+        if on.len() == 1 { Some(on[0]) } else { None }
     };
     let mut pixels = Vec::with_capacity(dw * dh);
     for y in 0..dh {
@@ -333,16 +329,16 @@ fn model_view(
             .wrap(),
         );
     });
-    if let (true, Some(w)) = (*wireframe, wire) {
-        if w.truncated {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                format!(
-                    "Wireframe shows the first {} edges only.",
-                    crate::wireframe::MAX_EDGES
-                ),
-            );
-        }
+    if let (true, Some(w)) = (*wireframe, wire)
+        && w.truncated
+    {
+        ui.colored_label(
+            ui.visuals().warn_fg_color,
+            format!(
+                "Wireframe shows the first {} edges only.",
+                crate::wireframe::MAX_EDGES
+            ),
+        );
     }
     let response = viewer.show(ui).response;
     if response.secondary_clicked() {
@@ -549,11 +545,7 @@ impl PreviewPane {
 }
 
 fn yes_no(b: bool) -> &'static str {
-    if b {
-        "yes"
-    } else {
-        "no"
-    }
+    if b { "yes" } else { "no" }
 }
 
 fn texture_ui(ui: &mut egui::Ui, view: &mut TextureView, info: &TextureInfo, image: &RgbaImage) {

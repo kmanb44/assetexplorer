@@ -1,8 +1,8 @@
 //! `Sprite` → PNG, cropped from its (atlas) texture.
 
-use super::common::{FlexI64, FlexU64};
-use super::texture::{decode_texture, RgbaImage, TextureInfo};
 use super::Resolver;
+use super::common::{FlexI64, FlexU64};
+use super::texture::{RgbaImage, TextureInfo, decode_texture};
 use crate::asset_file::AssetFile;
 use crate::error::{Error, Result};
 use serde::Deserialize;
@@ -126,14 +126,14 @@ pub fn decode_sprite(
         sprite.m_RD.textureRect,
         sprite.m_RD.settingsRaw,
     );
-    if let (Some(atlas_ptr), Some(key)) = (sprite.m_SpriteAtlas, sprite.m_RenderDataKey) {
-        if let Some((atlas_file, atlas_id)) = atlas_ptr.resolve(file, resolver) {
-            let atlas_info = atlas_file.object_info(atlas_id)?;
-            let mut atlas_reader = atlas_file.open_reader()?;
-            let atlas: SpriteAtlas = atlas_file.read_object(atlas_info, &mut atlas_reader)?;
-            if let Some(data) = atlas.m_RenderDataMap.get(&key) {
-                source = (data.texture, data.textureRect, data.settingsRaw);
-            }
+    if let (Some(atlas_ptr), Some(key)) = (sprite.m_SpriteAtlas, sprite.m_RenderDataKey)
+        && let Some((atlas_file, atlas_id)) = atlas_ptr.resolve(file, resolver)
+    {
+        let atlas_info = atlas_file.object_info(atlas_id)?;
+        let mut atlas_reader = atlas_file.open_reader()?;
+        let atlas: SpriteAtlas = atlas_file.read_object(atlas_info, &mut atlas_reader)?;
+        if let Some(data) = atlas.m_RenderDataMap.get(&key) {
+            source = (data.texture, data.textureRect, data.settingsRaw);
         }
     }
     let (texture_ptr, rect, settings) = source;
@@ -286,26 +286,30 @@ mod tests {
         )
         .expect("in bounds");
         assert_eq!(reds(&top_row), vec![1, 2]);
-        assert!(crop(
-            &img(),
-            Rectf {
-                x: 1.0,
-                y: 0.0,
-                width: 2.0,
-                height: 1.0
-            }
-        )
-        .is_err());
-        assert!(crop(
-            &img(),
-            Rectf {
-                x: f32::NAN,
-                y: 0.0,
-                width: 1.0,
-                height: 1.0
-            }
-        )
-        .is_err());
+        assert!(
+            crop(
+                &img(),
+                Rectf {
+                    x: 1.0,
+                    y: 0.0,
+                    width: 2.0,
+                    height: 1.0
+                }
+            )
+            .is_err()
+        );
+        assert!(
+            crop(
+                &img(),
+                Rectf {
+                    x: f32::NAN,
+                    y: 0.0,
+                    width: 1.0,
+                    height: 1.0
+                }
+            )
+            .is_err()
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Serde helpers shared by the exporters.
 
-use serde::de::{self, Deserializer, Visitor};
 use serde::Deserialize;
+use serde::de::{self, Deserializer, Visitor};
 
 /// An unsigned integer that accepts whatever integer width the type tree
 /// uses (`StreamingInfo.offset` is `UInt32` before Unity 2020 and `UInt64`

@@ -3,12 +3,12 @@
 
 use crate::error::{Error, Result};
 use crate::guard::contain;
-use crate::physical::{split_base, PhysicalReader, PhysicalSource};
+use crate::physical::{PhysicalReader, PhysicalSource, split_base};
 use crate::scan::FileKind;
+use rabex::files::SerializedFile;
 use rabex::files::bundlefile::{BundleFileReader, ExtractionConfig};
 use rabex::files::serializedfile::{Endianness, ObjectInfo};
 use rabex::files::unityfile::FileEntry;
-use rabex::files::SerializedFile;
 use rabex::objects::ClassId;
 use rabex::tpk::{TpkFile, TpkTypeTreeBlob};
 use rabex::typetree::typetree_cache::sync::TypeTreeCache;
@@ -187,12 +187,11 @@ impl BundleSource {
         let Some(full) = self.resources.get(short_name) else {
             return Ok(None);
         };
-        if let Ok(cache) = self.cache.lock() {
-            if let Some((name, bytes)) = cache.as_ref() {
-                if name == full {
-                    return Ok(Some(Arc::clone(bytes)));
-                }
-            }
+        if let Ok(cache) = self.cache.lock()
+            && let Some((name, bytes)) = cache.as_ref()
+            && name == full
+        {
+            return Ok(Some(Arc::clone(bytes)));
         }
         let bytes: Arc<[u8]> = contain("bundle reader", || {
             let reader = BufReader::new(self.physical.open()?);
@@ -431,18 +430,17 @@ impl AssetFile {
             .filter(|s| !s.is_empty())
             .ok_or_else(|| Error::ResourceNotFound(resource_path.to_owned()))?;
 
-        if let Some(bundle) = &self.bundle {
-            if let Some(bytes) = bundle.entry(file_name)? {
-                let start =
-                    usize::try_from(offset).map_err(|_| Error::malformed("offset overflow"))?;
-                let end = usize::try_from(end).map_err(|_| Error::malformed("offset overflow"))?;
-                return bytes.get(start..end).map(<[u8]>::to_vec).ok_or_else(|| {
-                    Error::malformed(format!(
-                        "resource range {start}..{end} outside {file_name} ({} bytes)",
-                        bytes.len()
-                    ))
-                });
-            }
+        if let Some(bundle) = &self.bundle
+            && let Some(bytes) = bundle.entry(file_name)?
+        {
+            let start = usize::try_from(offset).map_err(|_| Error::malformed("offset overflow"))?;
+            let end = usize::try_from(end).map_err(|_| Error::malformed("offset overflow"))?;
+            return bytes.get(start..end).map(<[u8]>::to_vec).ok_or_else(|| {
+                Error::malformed(format!(
+                    "resource range {start}..{end} outside {file_name} ({} bytes)",
+                    bytes.len()
+                ))
+            });
         }
 
         let dir = self.origin.parent().unwrap_or(Path::new("."));

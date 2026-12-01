@@ -80,10 +80,9 @@ impl SceneState {
                     egui::Button::new("Export Selected Subtree…"),
                 )
                 .clicked()
+                && let Some(s) = self.selected
             {
-                if let Some(s) = self.selected {
-                    action = SceneAction::ExportSubtree(s);
-                }
+                action = SceneAction::ExportSubtree(s);
             }
             if ui
                 .add_enabled(!busy, egui::Button::new("Export Whole File…"))

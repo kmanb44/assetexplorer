@@ -1,12 +1,12 @@
 //! `assetexplorer` command-line frontend.
 
-use anyhow::{bail, Context, Result};
-use assetexplorer_core::export::{export_entries_with, ExportOptions};
+use anyhow::{Context, Result, bail};
+use assetexplorer_core::export::{ExportOptions, export_entries_with};
 use assetexplorer_core::scene::{
-    export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
+    SceneExportOptions, export_scene_glb, files_with_game_objects, format_tree, scene_graph,
 };
 use assetexplorer_core::{
-    class_counts, Catalog, LoadOptions, ObjectEntry, ObjectFilter, Progress, TypeTreeDatabase,
+    Catalog, LoadOptions, ObjectEntry, ObjectFilter, Progress, TypeTreeDatabase, class_counts,
 };
 use clap::{Parser, Subcommand};
 use std::io::{BufWriter, Write};
@@ -344,9 +344,11 @@ fn scene(
     };
     let graph = scene_graph(&catalog, file_index)?;
     let roots = match root {
-        Some(id) => vec![graph
-            .node_by_game_object(id)
-            .with_context(|| format!("no GameObject with PathID {id} in this file"))?],
+        Some(id) => vec![
+            graph
+                .node_by_game_object(id)
+                .with_context(|| format!("no GameObject with PathID {id} in this file"))?,
+        ],
         None => Vec::new(),
     };
     match output {

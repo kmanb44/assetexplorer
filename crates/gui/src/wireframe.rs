@@ -5,8 +5,8 @@
 //! the rendered image with egui.
 
 use eframe::egui::{self, Color32, Pos2, Rect, Shape, Stroke};
-use egui_model_viewer::glam::{Mat4, Vec3, Vec4};
 use egui_model_viewer::MeshData;
+use egui_model_viewer::glam::{Mat4, Vec3, Vec4};
 use std::collections::HashSet;
 
 /// Edges beyond this are not drawn (keeps the UI responsive on huge scenes).

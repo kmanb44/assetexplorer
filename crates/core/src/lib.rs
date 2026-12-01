@@ -21,11 +21,11 @@ pub mod scan;
 pub mod scene;
 pub mod structure;
 
-pub use asset_file::{class_name, load, load_with, AssetFile, LoadOptions, TypeTreeDatabase};
+pub use asset_file::{AssetFile, LoadOptions, TypeTreeDatabase, class_name, load, load_with};
 pub use error::{Error, Result};
-pub use inspect::{class_counts, Catalog, LoadFailure, ObjectEntry, ObjectFilter};
+pub use inspect::{Catalog, LoadFailure, ObjectEntry, ObjectFilter, class_counts};
 pub use progress::{Progress, ProgressSnapshot};
-pub use scan::{classify, scan, FileKind, ScannedFile};
+pub use scan::{FileKind, ScannedFile, classify, scan};
 
 /// Crate version, exposed so frontends can display it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

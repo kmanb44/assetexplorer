@@ -49,10 +49,11 @@ pub fn classify(path: &Path) -> Option<FileKind> {
     if lower == "globalgamemanagers" {
         return Some(FileKind::Serialized);
     }
-    if let Some(rest) = lower.strip_prefix("level") {
-        if !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
-            return Some(FileKind::Serialized);
-        }
+    if let Some(rest) = lower.strip_prefix("level")
+        && !rest.is_empty()
+        && rest.bytes().all(|b| b.is_ascii_digit())
+    {
+        return Some(FileKind::Serialized);
     }
     None
 }

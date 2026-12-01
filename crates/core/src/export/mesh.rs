@@ -1,6 +1,6 @@
 //! `Mesh` → positions / normals / UVs / triangle lists.
 
-use super::common::{f16_to_f32, FlexI64, FlexU64, StreamingInfo};
+use super::common::{FlexI64, FlexU64, StreamingInfo, f16_to_f32};
 use crate::asset_file::AssetFile;
 use crate::error::{Error, Result};
 use serde::Deserialize;
@@ -706,9 +706,11 @@ mod tests {
             .expect("in bounds")
             .expect("present");
         assert_eq!(pos, vec![[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
-        assert!(layout
-            .read_attribute::<3>(&data[..20], &channels, 0, 2, (2020, 1, 0))
-            .is_err());
+        assert!(
+            layout
+                .read_attribute::<3>(&data[..20], &channels, 0, 2, (2020, 1, 0))
+                .is_err()
+        );
     }
 
     #[test]

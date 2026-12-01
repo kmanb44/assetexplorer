@@ -1,7 +1,7 @@
 //! `AudioClip` → FSB5 bank (from `.resource`) → `.ogg` / `.wav`.
 
 use super::common::{FlexI64, FlexU64};
-use super::fsb5::{ima_to_wav, pcm_to_wav, vorbis_to_ogg, Bank, Codec};
+use super::fsb5::{Bank, Codec, ima_to_wav, pcm_to_wav, vorbis_to_ogg};
 use crate::asset_file::AssetFile;
 use crate::error::{Error, Result};
 use crate::guard::contain;

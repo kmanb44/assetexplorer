@@ -126,17 +126,16 @@ impl Log {
                     if ui.button("Copy").clicked() {
                         ui.ctx().copy_text(self.to_text());
                     }
-                    if ui.button("Save…").clicked() {
-                        if let Some(path) = rfd::FileDialog::new()
+                    if ui.button("Save…").clicked()
+                        && let Some(path) = rfd::FileDialog::new()
                             .add_filter("Text", &["txt", "log"])
                             .set_file_name("assetexplorer.log")
                             .save_file()
-                        {
-                            let result = self.save(&path);
-                            match result {
-                                Ok(()) => self.info(format!("Log saved to {}", path.display())),
-                                Err(e) => self.error(format!("Could not save log: {e}")),
-                            }
+                    {
+                        let result = self.save(&path);
+                        match result {
+                            Ok(()) => self.info(format!("Log saved to {}", path.display())),
+                            Err(e) => self.error(format!("Could not save log: {e}")),
                         }
                     }
                     if ui.button("Clear").clicked() {

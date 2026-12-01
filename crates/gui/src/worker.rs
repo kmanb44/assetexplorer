@@ -5,17 +5,17 @@
 //! never blocks. Long jobs share an `Arc<Progress>` for the progress bar and
 //! the Cancel button.
 
-use crate::preview::{build_preview, build_scene_preview, Preview};
-use assetexplorer_core::export::{export_entries_with, ExportOptions, ExportReport};
+use crate::preview::{Preview, build_preview, build_scene_preview};
+use assetexplorer_core::export::{ExportOptions, ExportReport, export_entries_with};
 use assetexplorer_core::scene::{
-    export_scene_glb, scene_graph_with, SceneExportOptions, SceneExportStats, SceneGraph,
+    SceneExportOptions, SceneExportStats, SceneGraph, export_scene_glb, scene_graph_with,
 };
-use assetexplorer_core::structure::{class_structures, ClassStructure};
+use assetexplorer_core::structure::{ClassStructure, class_structures};
 use assetexplorer_core::{Catalog, Error, LoadOptions, ObjectEntry, Progress};
 use eframe::egui;
 use std::path::PathBuf;
-use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 
 /// A finished job.
 pub enum Message {

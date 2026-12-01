@@ -87,10 +87,9 @@ impl AudioPlayer {
             if ui
                 .add_enabled(playing, egui::Button::new("⏸ Pause"))
                 .clicked()
+                && let Some(p) = &self.player
             {
-                if let Some(p) = &self.player {
-                    p.pause();
-                }
+                p.pause();
             }
             if ui
                 .add_enabled(self.player.is_some(), egui::Button::new("⏹ Stop"))
@@ -119,10 +118,10 @@ impl AudioPlayer {
                     p.pause();
                 }
             }
-            if let Some(p) = &self.player {
-                if let Err(e) = p.try_seek(Duration::from_secs_f32(self.seek_secs)) {
-                    self.error = Some(format!("seek failed: {e}"));
-                }
+            if let Some(p) = &self.player
+                && let Err(e) = p.try_seek(Duration::from_secs_f32(self.seek_secs))
+            {
+                self.error = Some(format!("seek failed: {e}"));
             }
         }
         ui.label(format!("{} / {}", fmt_time(pos), fmt_time(max)));

@@ -9,7 +9,7 @@ pub mod mesh;
 pub mod sprite;
 pub mod texture;
 
-use crate::asset_file::{class_name, AssetFile};
+use crate::asset_file::{AssetFile, class_name};
 use crate::error::{Error, Result};
 use crate::inspect::{Catalog, ObjectEntry};
 use crate::progress::Progress;

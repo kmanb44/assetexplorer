@@ -2,8 +2,8 @@
 
 use crate::asset_file::AssetFile;
 use crate::error::Result;
-use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde::Deserialize;
+use serde::de::{self, Deserializer, MapAccess, SeqAccess, Visitor};
 use serde_json::{Map, Number, Value};
 
 /// A `serde_json::Value` that can also absorb binary strings (which

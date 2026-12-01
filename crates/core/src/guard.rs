@@ -11,7 +11,7 @@
 
 use crate::error::{Error, Result};
 use std::cell::Cell;
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Once;
 
 thread_local! {
@@ -49,7 +49,10 @@ impl Drop for DepthGuard {
 pub(crate) fn contain<T>(context: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
     install_quiet_hook();
     let _depth = DepthGuard::enter();
-    match catch_unwind(AssertUnwindSafe(f)) {
+    let outcome = catch_unwind(AssertUnwindSafe(f));
+    // Bound to a local so the drop order relative to `_depth` is explicit
+    // (and identical in every edition) rather than a tail-expression temporary.
+    match outcome {
         Ok(result) => result,
         Err(payload) => {
             let message = payload

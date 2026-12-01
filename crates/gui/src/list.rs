@@ -165,11 +165,7 @@ pub fn compute_view(
         }
         .then_with(|| ea.file_index.cmp(&eb.file_index))
         .then_with(|| ea.path_id.cmp(&eb.path_id));
-        if ascending {
-            ord
-        } else {
-            ord.reverse()
-        }
+        if ascending { ord } else { ord.reverse() }
     });
     Ok(view)
 }
@@ -225,15 +221,17 @@ mod tests {
         )
         .expect("valid regex");
         assert_eq!(v, vec![2, 0]);
-        assert!(compute_view(
-            &entries(),
-            "(",
-            true,
-            &BTreeSet::new(),
-            SortColumn::Name,
-            true
-        )
-        .is_err());
+        assert!(
+            compute_view(
+                &entries(),
+                "(",
+                true,
+                &BTreeSet::new(),
+                SortColumn::Name,
+                true
+            )
+            .is_err()
+        );
     }
 
     #[test]

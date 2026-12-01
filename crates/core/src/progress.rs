@@ -4,8 +4,8 @@
 //! thread shares a [`Progress`] (usually in an `Arc`) to show a progress bar
 //! and to request cancellation.
 
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 /// Shared progress counter with a cancellation flag.
 #[derive(Debug, Default)]

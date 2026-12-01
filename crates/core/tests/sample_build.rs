@@ -4,15 +4,15 @@
 //! early (passing) with a message when it is empty.
 
 use assetexplorer_core::export::{
-    audio::{extract_audio, AudioContainer},
+    CLASS_AUDIOCLIP, CLASS_MESH, CLASS_MONOBEHAVIOUR, CLASS_SHADER, CLASS_SPRITE, CLASS_TEXTASSET,
+    CLASS_TEXTURE2D, ExportKind,
+    audio::{AudioContainer, extract_audio},
     export_entries, export_object,
     gltf::write_glb,
     mesh::extract_mesh,
     texture::{decode_texture, encode_png},
-    ExportKind, CLASS_AUDIOCLIP, CLASS_MESH, CLASS_MONOBEHAVIOUR, CLASS_SHADER, CLASS_SPRITE,
-    CLASS_TEXTASSET, CLASS_TEXTURE2D,
 };
-use assetexplorer_core::{load, scan, Catalog, FileKind, ObjectEntry, ObjectFilter};
+use assetexplorer_core::{Catalog, FileKind, ObjectEntry, ObjectFilter, load, scan};
 use rabex::files::bundlefile::{BundleFileBuilder, CompressionType};
 use std::path::{Path, PathBuf};
 
@@ -104,10 +104,12 @@ fn objects_have_metadata() {
         class: Some("texture2d".into()),
         name: None,
     };
-    assert!(objects
-        .iter()
-        .filter(|e| filter.matches(e))
-        .all(|e| e.class_id == 28));
+    assert!(
+        objects
+            .iter()
+            .filter(|e| filter.matches(e))
+            .all(|e| e.class_id == 28)
+    );
 }
 
 #[test]
@@ -454,7 +456,7 @@ fn cancellation_and_progress() {
 #[test]
 fn json_dump_and_text_assets() {
     use assetexplorer_core::export::dump::{
-        object_json, object_json_preview, read_text_asset, PREVIEW_ARRAY_LIMIT,
+        PREVIEW_ARRAY_LIMIT, object_json, object_json_preview, read_text_asset,
     };
     let Some((catalog, objects)) = catalog() else {
         return;
@@ -561,7 +563,7 @@ fn external_tpk_database() {
 
 #[test]
 fn sprites_text_shaders_and_json_export() {
-    use assetexplorer_core::export::{encode_object, sprite::decode_sprite, ExportOptions};
+    use assetexplorer_core::export::{ExportOptions, encode_object, sprite::decode_sprite};
     let Some((catalog, objects)) = catalog() else {
         return;
     };
@@ -668,7 +670,7 @@ fn open_is_fast_and_lazy() {
 #[test]
 fn scene_hierarchy_and_assembled_glb() {
     use assetexplorer_core::scene::{
-        export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
+        SceneExportOptions, export_scene_glb, files_with_game_objects, format_tree, scene_graph,
     };
     let no_textures = SceneExportOptions {
         embed_textures: false,
