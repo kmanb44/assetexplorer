@@ -47,6 +47,10 @@ pub enum Error {
     #[error("object with path ID {0} not found")]
     ObjectNotFound(i64),
 
+    /// The operation was cancelled through a [`crate::Progress`].
+    #[error("cancelled")]
+    Cancelled,
+
     /// A third-party parser/decoder panicked on malformed input; the panic
     /// was caught and converted into this error.
     #[error("{context} panicked on malformed input: {message}")]

@@ -12,5 +12,8 @@ path = "src/main.rs"
 eframe = "0.35"
 egui_extras = "0.35"
 egui_model_viewer = "0.1.0"
+regex = "1.13.2"
+rfd = "0.18.0"
 rodio = "0.23.0"
+serde_json = "1.0.154"
 unity-explorer-core = { path = "../core" }

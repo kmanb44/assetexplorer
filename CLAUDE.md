@@ -3,6 +3,9 @@
 Cross-platform Rust tool for browsing and extracting assets from Unity game
 builds (serialized files, AssetBundles, textures, audio, meshes).
 
+**Track all progress in `ROADMAP.md`:** read it at the start of a session and
+check off tasks there as they are completed and verified.
+
 ## Architecture (3-crate workspace)
 
 | Crate | Package | Kind | Role |
@@ -60,6 +63,14 @@ cargo clippy --workspace -- -D warnings
 ```
 
 `cargo fmt --all` before committing.
+
+On the main development machine, cap CPU use for builds and tests (it has
+shut down under sustained all-core load):
+
+```powershell
+$env:RAYON_NUM_THREADS='4'; cargo test -j 4 --workspace -- --test-threads=1
+cargo clippy -j 4 --workspace -- -D warnings
+```
 
 ## Test fixtures
 

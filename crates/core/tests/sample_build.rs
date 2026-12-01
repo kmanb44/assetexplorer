@@ -11,7 +11,8 @@ use unity_explorer_core::export::{
     gltf::write_glb,
     mesh::extract_mesh,
     texture::{decode_texture, encode_png},
-    ExportKind, CLASS_AUDIOCLIP, CLASS_MESH, CLASS_TEXTURE2D,
+    ExportKind, CLASS_AUDIOCLIP, CLASS_MESH, CLASS_MONOBEHAVIOUR, CLASS_SHADER, CLASS_SPRITE,
+    CLASS_TEXTASSET, CLASS_TEXTURE2D,
 };
 use unity_explorer_core::{load, scan, Catalog, FileKind, ObjectEntry, ObjectFilter};
 
@@ -292,8 +293,17 @@ fn batch_export_writes_all_three_kinds() {
     // (Some textures are legitimately unexportable, e.g. runtime-filled 0x0
     // font atlases, so sample a handful rather than just one.)
     const PER_CLASS: usize = 6;
+    let kinds = [
+        (CLASS_TEXTURE2D, ExportKind::Texture),
+        (CLASS_MESH, ExportKind::Mesh),
+        (CLASS_AUDIOCLIP, ExportKind::Audio),
+        (CLASS_SPRITE, ExportKind::Sprite),
+        (CLASS_TEXTASSET, ExportKind::Text),
+        (CLASS_SHADER, ExportKind::Shader),
+        (CLASS_MONOBEHAVIOUR, ExportKind::Json),
+    ];
     let mut sample: Vec<ObjectEntry> = Vec::new();
-    for class in [CLASS_TEXTURE2D, CLASS_MESH, CLASS_AUDIOCLIP] {
+    for (class, _) in kinds {
         sample.extend(
             of_class(&objects, class)
                 .into_iter()
@@ -316,12 +326,7 @@ fn batch_export_writes_all_three_kinds() {
             .filter(|e| ExportKind::for_class(e.class_id).is_none())
             .count()
     );
-    for kind in [ExportKind::Texture, ExportKind::Mesh, ExportKind::Audio] {
-        let class = match kind {
-            ExportKind::Texture => CLASS_TEXTURE2D,
-            ExportKind::Mesh => CLASS_MESH,
-            ExportKind::Audio => CLASS_AUDIOCLIP,
-        };
+    for (class, kind) in kinds {
         if of_class(&objects, class).is_empty() {
             continue;
         }
@@ -417,4 +422,364 @@ fn bundle_round_trip() {
         "no texture decoded from inside the bundle"
     );
     let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn cancellation_and_progress() {
+    use unity_explorer_core::export::export_entries_with;
+    use unity_explorer_core::{Error, Progress};
+    let Some(dir) = fixture_dir() else { return };
+
+    let cancelled = Progress::new();
+    cancelled.cancel();
+    assert!(matches!(
+        Catalog::open_with(&dir, &cancelled),
+        Err(Error::Cancelled)
+    ));
+
+    let progress = Progress::new();
+    let catalog = Catalog::open_with(&dir, &progress).expect("opens");
+    let snap = progress.snapshot();
+    assert_eq!(snap.done, snap.total, "every scanned file counted");
+    let objects = catalog.objects_with(&progress).expect("lists");
+    assert_eq!(objects.len(), catalog.objects().len());
+
+    let out = scratch_dir("cancel");
+    let report = export_entries_with(&catalog, &objects, &out, &Default::default(), &cancelled);
+    assert!(report.cancelled);
+    assert!(report.exported.is_empty());
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn json_dump_and_text_assets() {
+    use unity_explorer_core::export::dump::{
+        object_json, object_json_preview, read_text_asset, PREVIEW_ARRAY_LIMIT,
+    };
+    let Some((catalog, objects)) = catalog() else {
+        return;
+    };
+
+    for e in objects.iter().filter(|e| e.class_id == CLASS_MESH).take(3) {
+        let file = &catalog.files[e.file_index];
+        let full = object_json(file, e.path_id).expect("mesh dumps");
+        assert_eq!(full["m_Name"].as_str(), e.name.as_deref());
+        let preview = object_json_preview(file, e.path_id).expect("preview dumps");
+        let ib = preview["m_IndexBuffer"]
+            .as_array()
+            .expect("index buffer array");
+        assert!(ib.len() <= PREVIEW_ARRAY_LIMIT + 1);
+    }
+    for e in objects.iter().filter(|e| e.class_id == 49) {
+        let text =
+            read_text_asset(&catalog.files[e.file_index], e.path_id).expect("TextAsset reads");
+        assert_eq!(Some(text.name.as_str()), e.name.as_deref());
+    }
+}
+
+#[test]
+fn split_files_are_reassembled() {
+    let Some(dir) = fixture_dir() else { return };
+    let data_dir = scan(&dir)
+        .expect("scan succeeds")
+        .into_iter()
+        .find_map(|f| {
+            let p = f.path;
+            (p.file_name().and_then(|n| n.to_str()) == Some("resources.assets"))
+                .then(|| p.parent().map(Path::to_path_buf))
+                .flatten()
+        });
+    let Some(data_dir) = data_dir else {
+        eprintln!("skipping: fixture has no resources.assets");
+        return;
+    };
+    let out = scratch_dir("split");
+    // Split both the serialized file and its .resS into 3 uneven parts.
+    for name in ["resources.assets", "resources.assets.resS"] {
+        let bytes = std::fs::read(data_dir.join(name)).expect("read fixture");
+        let cuts = [0, bytes.len() / 3 + 7, bytes.len() * 2 / 3 + 1, bytes.len()];
+        for i in 0..3 {
+            std::fs::write(
+                out.join(format!("{name}.split{i}")),
+                &bytes[cuts[i]..cuts[i + 1]],
+            )
+            .expect("write part");
+        }
+    }
+    let scanned = scan(&out).expect("scan split dir");
+    assert_eq!(
+        scanned.len(),
+        1,
+        "only .split0 of the serialized file is indexed"
+    );
+
+    let original =
+        load(&data_dir.join("resources.assets"), FileKind::Serialized).expect("original");
+    let catalog = Catalog::open(&out).expect("opens");
+    assert!(catalog.failures.is_empty(), "{:?}", catalog.failures);
+    assert_eq!(catalog.files.len(), 1);
+    assert_eq!(catalog.files[0].object_count(), original[0].object_count());
+    assert!(catalog.files[0].label().ends_with("resources.assets"));
+
+    // Streamed texture data comes from the split .resS.
+    let objects = catalog.objects();
+    let decoded = of_class(&objects, CLASS_TEXTURE2D)
+        .into_iter()
+        .filter(|e| decode_texture(&catalog.files[0], e.path_id).is_ok())
+        .count();
+    assert!(decoded > 0, "no texture decoded from split files");
+    let _ = std::fs::remove_dir_all(&out);
+}
+
+#[test]
+fn external_tpk_database() {
+    use unity_explorer_core::{LoadOptions, Progress, TypeTreeDatabase};
+    let Some(dir) = fixture_dir() else { return };
+    let tpk = std::fs::read_dir(&dir)
+        .expect("read fixture dir")
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "tpk"));
+    let Some(tpk) = tpk else {
+        eprintln!("skipping: no .tpk file in the fixture directory");
+        return;
+    };
+    let db = TypeTreeDatabase::from_file(&tpk).expect("tpk loads");
+    assert_eq!(db.source(), tpk.display().to_string());
+    let options = LoadOptions { type_trees: db };
+    let catalog = Catalog::open_with_options(&dir, &options, &Progress::new()).expect("opens");
+    let objects = catalog.objects();
+    assert!(
+        objects.iter().any(|e| e.name.is_some()),
+        "names readable via external TPK"
+    );
+    let tex = of_class(&objects, CLASS_TEXTURE2D)
+        .into_iter()
+        .find_map(|e| decode_texture(&catalog.files[e.file_index], e.path_id).ok());
+    assert!(tex.is_some(), "textures decode with the external TPK");
+}
+
+#[test]
+fn sprites_text_shaders_and_json_export() {
+    use unity_explorer_core::export::{encode_object, sprite::decode_sprite, ExportOptions};
+    let Some((catalog, objects)) = catalog() else {
+        return;
+    };
+
+    for e in of_class(&objects, CLASS_SPRITE) {
+        let file = &catalog.files[e.file_index];
+        let (info, image) = decode_sprite(file, &catalog, e.path_id).expect("sprite decodes");
+        assert!(info.width > 0 && info.height > 0);
+        assert_eq!(
+            image.pixels.len(),
+            (image.width * image.height * 4) as usize
+        );
+        let (_, ext, png) =
+            encode_object(file, &catalog, e.path_id, ExportKind::Sprite).expect("encodes");
+        assert_eq!(ext, "png");
+        assert_eq!(be_u32(&png, 16), info.width);
+    }
+    for e in of_class(&objects, CLASS_TEXTASSET) {
+        let (_, ext, bytes) = encode_object(
+            &catalog.files[e.file_index],
+            &catalog,
+            e.path_id,
+            ExportKind::Text,
+        )
+        .expect("text");
+        assert!(["txt", "json", "bytes"].contains(&ext));
+        assert!(!bytes.is_empty());
+    }
+    for e in of_class(&objects, CLASS_SHADER).into_iter().take(2) {
+        let (_, ext, bytes) = encode_object(
+            &catalog.files[e.file_index],
+            &catalog,
+            e.path_id,
+            ExportKind::Shader,
+        )
+        .expect("shader");
+        assert!(ext == "shader" || ext == "shader.json");
+        if ext == "shader.json" {
+            serde_json::from_slice::<serde_json::Value>(&bytes).expect("valid JSON");
+        }
+    }
+    for e in of_class(&objects, CLASS_MONOBEHAVIOUR).into_iter().take(3) {
+        let (_, ext, bytes) = encode_object(
+            &catalog.files[e.file_index],
+            &catalog,
+            e.path_id,
+            ExportKind::Json,
+        )
+        .expect("json");
+        assert_eq!(ext, "json");
+        let v: serde_json::Value = serde_json::from_slice(&bytes).expect("valid JSON");
+        assert!(v.get("m_Script").is_some());
+    }
+    // Opt-in JSON for classes without a dedicated exporter.
+    let go = objects.iter().find(|e| e.class_name == "GameObject");
+    if let Some(go) = go {
+        assert!(ExportKind::select(go.class_id, &ExportOptions::default()).is_none());
+        let opts = ExportOptions {
+            json_for_other_classes: true,
+        };
+        assert_eq!(
+            ExportKind::select(go.class_id, &opts),
+            Some(ExportKind::Json)
+        );
+        let (_, _, bytes) = encode_object(
+            &catalog.files[go.file_index],
+            &catalog,
+            go.path_id,
+            ExportKind::Json,
+        )
+        .expect("go json");
+        let v: serde_json::Value = serde_json::from_slice(&bytes).expect("valid JSON");
+        assert!(v["m_Component"].is_array());
+    }
+}
+
+#[test]
+fn open_is_fast_and_lazy() {
+    use std::time::Instant;
+    let Some(dir) = fixture_dir() else { return };
+    let started = Instant::now();
+    let catalog = Catalog::open(&dir).expect("opens");
+    let opened = started.elapsed();
+    let objects = catalog.objects();
+    let indexed = started.elapsed();
+    eprintln!(
+        "open: {:?}, open+index ({} objects in {} files): {:?}",
+        opened,
+        objects.len(),
+        catalog.files.len(),
+        indexed
+    );
+    // Generous bound so it holds in unoptimized debug builds; release is far
+    // below 500 ms on the fixture.
+    assert!(indexed.as_secs_f32() < 5.0, "indexing took {indexed:?}");
+    // Every indexed object keeps its file's PathID order.
+    for w in objects.windows(2) {
+        if w[0].file_index == w[1].file_index {
+            assert!(w[0].path_id < w[1].path_id);
+        }
+    }
+}
+
+#[test]
+fn scene_hierarchy_and_assembled_glb() {
+    use unity_explorer_core::scene::{
+        export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
+    };
+    let no_textures = SceneExportOptions {
+        embed_textures: false,
+    };
+    let Some((catalog, objects)) = catalog() else {
+        return;
+    };
+    let candidates = files_with_game_objects(&catalog);
+    let Some(&(file_index, go_count)) = candidates.iter().max_by_key(|(_, n)| *n) else {
+        eprintln!("skipping: no GameObjects in fixture");
+        return;
+    };
+    let graph = scene_graph(&catalog, file_index).expect("hierarchy builds");
+    let transforms = objects
+        .iter()
+        .filter(|e| e.file_index == file_index && (e.class_id == 4 || e.class_id == 224))
+        .count();
+    assert_eq!(graph.nodes.len(), transforms, "one node per Transform");
+    assert!(graph.nodes.len() <= go_count);
+    assert!(!graph.roots.is_empty());
+    for (i, n) in graph.nodes.iter().enumerate() {
+        for &c in &n.children {
+            assert_eq!(graph.nodes[c].parent, Some(i), "child/parent links agree");
+        }
+    }
+    let with_mesh = graph.nodes.iter().filter(|n| n.mesh.is_some()).count();
+    let tree = format_tree(&graph, &[]);
+    assert_eq!(
+        tree.lines().count(),
+        graph.nodes.len(),
+        "every node printed once"
+    );
+
+    // Whole scene without textures (decoding dozens of 4K textures in a
+    // debug build is slow); textures are checked on a subtree below.
+    let (glb, stats) =
+        export_scene_glb(&catalog, &graph, &[], &no_textures).expect("scene exports");
+    eprintln!(
+        "scene export: {} nodes, {} meshes, {} materials, {} textures, {} warnings, {} bytes",
+        stats.nodes,
+        stats.meshes,
+        stats.materials,
+        stats.textures,
+        stats.warnings.len(),
+        glb.len()
+    );
+    assert_eq!(&glb[0..4], b"glTF");
+    assert_eq!(le_u32(&glb, 8) as usize, glb.len());
+    let json_len = le_u32(&glb, 12) as usize;
+    let doc: serde_json::Value = serde_json::from_slice(&glb[20..20 + json_len]).expect("JSON");
+    assert_eq!(
+        doc["nodes"].as_array().map(Vec::len),
+        Some(graph.nodes.len())
+    );
+    assert_eq!(
+        doc["scenes"][0]["nodes"].as_array().map(Vec::len),
+        Some(graph.roots.len())
+    );
+    if with_mesh > 0 {
+        assert!(stats.meshes > 0, "warnings: {:?}", stats.warnings);
+        let meshes = doc["meshes"].as_array().expect("meshes");
+        assert_eq!(meshes.len(), stats.meshes);
+    }
+    assert_eq!(stats.textures, 0);
+    assert!(doc.get("images").is_none());
+
+    // A small textured subtree: a mesh node with a material, at most a few nodes.
+    let small =
+        graph.nodes.iter().enumerate().find(|(i, n)| {
+            n.mesh.is_some() && !n.materials.is_empty() && graph.subtree(*i).len() <= 3
+        });
+    if let Some((root, _)) = small {
+        let (glb, stats) =
+            export_scene_glb(&catalog, &graph, &[root], &SceneExportOptions::default())
+                .expect("textured subtree exports");
+        let json_len = le_u32(&glb, 12) as usize;
+        let doc: serde_json::Value = serde_json::from_slice(&glb[20..20 + json_len]).expect("JSON");
+        eprintln!(
+            "textured subtree: {} textures, warnings {:?}",
+            stats.textures, stats.warnings
+        );
+        if stats.textures > 0 {
+            let images = doc["images"].as_array().expect("images");
+            assert_eq!(images.len(), stats.textures);
+            // Embedded images point at PNG bytes inside the BIN chunk.
+            let bin_start = 20 + json_len + 8;
+            let view =
+                &doc["bufferViews"][images[0]["bufferView"].as_u64().expect("view") as usize];
+            let off = bin_start + view["byteOffset"].as_u64().expect("offset") as usize;
+            assert_eq!(&glb[off..off + 8], b"\x89PNG\r\n\x1a\n");
+        }
+    }
+    // Every node index referenced as a child exists exactly once as a child.
+    let mut child_refs: Vec<u64> = doc["nodes"]
+        .as_array()
+        .expect("nodes")
+        .iter()
+        .filter_map(|n| n["children"].as_array())
+        .flatten()
+        .filter_map(|c| c.as_u64())
+        .collect();
+    let before = child_refs.len();
+    child_refs.sort_unstable();
+    child_refs.dedup();
+    assert_eq!(before, child_refs.len(), "no node has two parents");
+
+    // Subtree export of the first node that has children.
+    if let Some(root) = graph.nodes.iter().position(|n| !n.children.is_empty()) {
+        let (sub, sub_stats) =
+            export_scene_glb(&catalog, &graph, &[root], &no_textures).expect("subtree exports");
+        assert_eq!(sub_stats.nodes, graph.subtree(root).len());
+        assert!(sub.len() <= glb.len());
+    }
 }

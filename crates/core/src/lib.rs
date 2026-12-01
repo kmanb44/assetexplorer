@@ -15,11 +15,15 @@ mod error;
 pub mod export;
 mod guard;
 mod inspect;
+mod physical;
+mod progress;
 pub mod scan;
+pub mod scene;
 
-pub use asset_file::{class_name, load, AssetFile};
+pub use asset_file::{class_name, load, load_with, AssetFile, LoadOptions, TypeTreeDatabase};
 pub use error::{Error, Result};
 pub use inspect::{class_counts, Catalog, LoadFailure, ObjectEntry, ObjectFilter};
+pub use progress::{Progress, ProgressSnapshot};
 pub use scan::{classify, scan, FileKind, ScannedFile};
 
 /// Crate version, exposed so frontends can display it.

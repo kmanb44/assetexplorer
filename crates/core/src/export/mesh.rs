@@ -18,6 +18,7 @@ struct MeshData {
     m_IndexFormat: Option<FlexI64>,
     m_IndexBuffer: Vec<u8>,
     m_VertexData: Option<VertexData>,
+    m_CompressedMesh: Option<CompressedMesh>,
     m_StreamData: Option<StreamingInfo>,
 }
 
@@ -55,7 +56,8 @@ pub struct MeshGeometry {
     pub positions: Vec<[f32; 3]>,
     pub normals: Option<Vec<[f32; 3]>>,
     pub uvs: Option<Vec<[f32; 2]>>,
-    /// One triangle list per sub-mesh, indices into the vertex arrays.
+    /// One triangle list per sub-mesh, indices into the vertex arrays (empty
+    /// for non-triangle sub-meshes, so indices match the renderer's materials).
     pub submeshes: Vec<Vec<u32>>,
 }
 
@@ -158,11 +160,34 @@ pub fn extract_mesh(file: &AssetFile, path_id: i64) -> Result<MeshGeometry> {
             version.0, version.1
         )));
     }
-    if mesh.m_MeshCompression.is_some_and(|c| c.0 != 0) {
-        return Err(Error::Unsupported(format!(
-            "compressed mesh '{}' (m_MeshCompression)",
-            mesh.m_Name
-        )));
+    let use_u32 = mesh.m_IndexFormat.is_some_and(|f| f.0 == 1);
+    let compressed = mesh.m_MeshCompression.is_some_and(|c| c.0 != 0)
+        && mesh
+            .m_CompressedMesh
+            .as_ref()
+            .is_some_and(|c| c.m_Vertices.m_NumItems.0 > 0);
+    if compressed {
+        let cm = mesh
+            .m_CompressedMesh
+            .as_ref()
+            .ok_or_else(|| Error::malformed("compressed mesh without m_CompressedMesh"))?;
+        let unpacked = decompress(cm)?;
+        let index_bytes = repack_indices(&unpacked.indices, use_u32)?;
+        let vertex_count = unpacked.positions.len() as u64;
+        let submeshes = collect_submeshes(
+            &mesh.m_SubMeshes,
+            &index_bytes,
+            use_u32,
+            vertex_count,
+            &mesh.m_Name,
+        )?;
+        return Ok(MeshGeometry {
+            name: mesh.m_Name,
+            positions: unpacked.positions,
+            normals: unpacked.normals,
+            uvs: unpacked.uvs,
+            submeshes,
+        });
     }
     let vertex_data = mesh
         .m_VertexData
@@ -204,21 +229,13 @@ pub fn extract_mesh(file: &AssetFile, path_id: i64) -> Result<MeshGeometry> {
         layout.read_attribute::<3>(&data, &channels, normal_slot, vertex_count, version)?;
     let uvs = layout.read_attribute::<2>(&data, &channels, uv_slot, vertex_count, version)?;
 
-    let use_u32 = mesh.m_IndexFormat.is_some_and(|f| f.0 == 1);
-    let submeshes = mesh
-        .m_SubMeshes
-        .iter()
-        .map(|sm| submesh_triangles(&mesh.m_IndexBuffer, sm, use_u32, vertex_count))
-        .collect::<Result<Vec<_>>>()?
-        .into_iter()
-        .filter(|tris| !tris.is_empty())
-        .collect::<Vec<_>>();
-    if submeshes.is_empty() {
-        return Err(Error::Unsupported(format!(
-            "mesh '{}' has no triangle sub-meshes",
-            mesh.m_Name
-        )));
-    }
+    let submeshes = collect_submeshes(
+        &mesh.m_SubMeshes,
+        &mesh.m_IndexBuffer,
+        use_u32,
+        vertex_count,
+        &mesh.m_Name,
+    )?;
 
     Ok(MeshGeometry {
         name: mesh.m_Name,
@@ -227,6 +244,216 @@ pub fn extract_mesh(file: &AssetFile, path_id: i64) -> Result<MeshGeometry> {
         uvs,
         submeshes,
     })
+}
+
+fn collect_submeshes(
+    submeshes: &[SubMesh],
+    index_buffer: &[u8],
+    use_u32: bool,
+    vertex_count: u64,
+    name: &str,
+) -> Result<Vec<Vec<u32>>> {
+    // Empty (e.g. line/point) sub-meshes are kept as empty lists so that
+    // sub-mesh `i` still lines up with renderer material `i`.
+    let out = submeshes
+        .iter()
+        .map(|sm| submesh_triangles(index_buffer, sm, use_u32, vertex_count))
+        .collect::<Result<Vec<_>>>()?;
+    if out.iter().all(Vec::is_empty) {
+        return Err(Error::Unsupported(format!(
+            "mesh '{name}' has no triangle sub-meshes"
+        )));
+    }
+    Ok(out)
+}
+
+/// Unity's `PackedBitVector`: `m_NumItems` values of `m_BitSize` bits each,
+/// packed LSB-first; floats are quantized over `[m_Start, m_Start+m_Range]`.
+#[derive(Deserialize, Default, Clone)]
+#[allow(non_snake_case)]
+struct PackedBitVector {
+    m_NumItems: FlexU64,
+    m_Range: Option<f32>,
+    m_Start: Option<f32>,
+    m_Data: Vec<u8>,
+    m_BitSize: FlexU64,
+}
+
+impl PackedBitVector {
+    /// Unpack `count` raw integers starting at item `start`.
+    fn unpack_ints(&self, start: u64, count: u64) -> Result<Vec<u32>> {
+        let bits = self.m_BitSize.0;
+        if bits > 32 {
+            return Err(Error::malformed(format!("PackedBitVector bit size {bits}")));
+        }
+        let end_item = start
+            .checked_add(count)
+            .filter(|&e| e <= self.m_NumItems.0)
+            .ok_or_else(|| Error::malformed("PackedBitVector read past m_NumItems"))?;
+        let needed_bits = end_item
+            .checked_mul(bits)
+            .ok_or_else(|| Error::malformed("PackedBitVector size overflow"))?;
+        if needed_bits > (self.m_Data.len() as u64).saturating_mul(8) {
+            return Err(Error::malformed("PackedBitVector data too short"));
+        }
+        if count > MAX_VERTICES * 4 {
+            return Err(Error::malformed("PackedBitVector item count exceeds limit"));
+        }
+        let mut out = Vec::with_capacity(count as usize);
+        let mut bit_pos = start * bits;
+        for _ in 0..count {
+            let mut value: u64 = 0;
+            let mut got = 0u64;
+            while got < bits {
+                let byte = *self
+                    .m_Data
+                    .get((bit_pos / 8) as usize)
+                    .ok_or_else(|| Error::malformed("PackedBitVector data too short"))?;
+                let offset = bit_pos % 8;
+                let take = (bits - got).min(8 - offset);
+                let chunk = (u64::from(byte) >> offset) & ((1u64 << take) - 1);
+                value |= chunk << got;
+                got += take;
+                bit_pos += take;
+            }
+            out.push(value as u32);
+        }
+        Ok(out)
+    }
+
+    /// Unpack `count` quantized floats starting at item `start`.
+    fn unpack_floats(&self, start: u64, count: u64) -> Result<Vec<f32>> {
+        let bits = self.m_BitSize.0;
+        let max = if bits == 0 {
+            1.0
+        } else {
+            ((1u64 << bits) - 1) as f64
+        };
+        let range = f64::from(self.m_Range.unwrap_or(0.0));
+        let base = f64::from(self.m_Start.unwrap_or(0.0));
+        Ok(self
+            .unpack_ints(start, count)?
+            .into_iter()
+            .map(|x| (f64::from(x) * range / max + base) as f32)
+            .collect())
+    }
+}
+
+#[derive(Deserialize, Default, Clone)]
+#[allow(non_snake_case)]
+struct CompressedMesh {
+    m_Vertices: PackedBitVector,
+    #[serde(default)]
+    m_UV: PackedBitVector,
+    #[serde(default)]
+    m_Normals: PackedBitVector,
+    #[serde(default)]
+    m_NormalSigns: PackedBitVector,
+    #[serde(default)]
+    m_Triangles: PackedBitVector,
+    m_UVInfo: Option<FlexU64>,
+}
+
+struct Unpacked {
+    positions: Vec<[f32; 3]>,
+    normals: Option<Vec<[f32; 3]>>,
+    uvs: Option<Vec<[f32; 2]>>,
+    indices: Vec<u32>,
+}
+
+/// Decode `m_CompressedMesh` (positions, UV0, normals, triangle indices).
+fn decompress(cm: &CompressedMesh) -> Result<Unpacked> {
+    let vertex_count = cm.m_Vertices.m_NumItems.0 / 3;
+    if vertex_count == 0 || vertex_count > MAX_VERTICES {
+        return Err(Error::malformed(format!(
+            "compressed mesh vertex count {vertex_count}"
+        )));
+    }
+    let positions: Vec<[f32; 3]> = cm
+        .m_Vertices
+        .unpack_floats(0, vertex_count * 3)?
+        .as_chunks::<3>()
+        .0
+        .to_vec();
+
+    let uvs = if cm.m_UV.m_NumItems.0 == 0 {
+        None
+    } else {
+        let info = cm.m_UVInfo.map(|i| i.0).unwrap_or(0);
+        if info == 0 {
+            // Older layout: UV0 then UV1, 2 floats each.
+            Some(
+                cm.m_UV
+                    .unpack_floats(0, vertex_count * 2)?
+                    .as_chunks::<2>()
+                    .0
+                    .to_vec(),
+            )
+        } else {
+            // 4 bits per channel: bit 2 = present, bits 0-1 = dimension - 1.
+            // UV0 is channel 0; it starts at item 0 when present.
+            let bits0 = info & 0xf;
+            if bits0 & 0x4 == 0 {
+                None
+            } else {
+                let dim = 1 + (bits0 & 0x3);
+                let values = cm.m_UV.unpack_floats(0, vertex_count * dim)?;
+                Some(
+                    values
+                        .chunks_exact(dim as usize)
+                        .map(|c| [c[0], c.get(1).copied().unwrap_or(0.0)])
+                        .collect(),
+                )
+            }
+        }
+    };
+
+    let normals = if cm.m_Normals.m_NumItems.0 == 0 {
+        None
+    } else {
+        let xy = cm.m_Normals.unpack_floats(0, vertex_count * 2)?;
+        let signs = cm.m_NormalSigns.unpack_ints(0, vertex_count)?;
+        Some(
+            xy.as_chunks::<2>()
+                .0
+                .iter()
+                .zip(signs)
+                .map(|(&[x, y], sign)| {
+                    let zz = 1.0 - x * x - y * y;
+                    let (x, y, z) = if zz >= 0.0 {
+                        (x, y, zz.sqrt())
+                    } else {
+                        let len = (x * x + y * y).sqrt().max(f32::EPSILON);
+                        (x / len, y / len, 0.0)
+                    };
+                    [x, y, if sign == 0 { -z } else { z }]
+                })
+                .collect(),
+        )
+    };
+
+    let indices = cm.m_Triangles.unpack_ints(0, cm.m_Triangles.m_NumItems.0)?;
+    Ok(Unpacked {
+        positions,
+        normals,
+        uvs,
+        indices,
+    })
+}
+
+/// Turn unpacked index values back into the byte layout sub-meshes address
+/// (`firstByte` counts 2- or 4-byte indices).
+fn repack_indices(indices: &[u32], use_u32: bool) -> Result<Vec<u8>> {
+    let mut out = Vec::with_capacity(indices.len() * if use_u32 { 4 } else { 2 });
+    for &i in indices {
+        if use_u32 {
+            out.extend_from_slice(&i.to_le_bytes());
+        } else {
+            let v = u16::try_from(i).map_err(|_| Error::malformed("16-bit index out of range"))?;
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+    }
+    Ok(out)
 }
 
 struct StreamLayout {
@@ -499,6 +726,107 @@ mod tests {
         );
         assert!(submesh_triangles(&ib, &sm, false, 2).is_err());
         assert!(submesh_triangles(&ib[..4], &sm, false, 3).is_err());
+    }
+
+    /// Pack values LSB-first, `bits` each (inverse of `unpack_ints`).
+    fn pack(values: &[u32], bits: u64) -> PackedBitVector {
+        let mut data = vec![0u8; (values.len() as u64 * bits).div_ceil(8) as usize];
+        let mut pos = 0u64;
+        for &v in values {
+            for b in 0..bits {
+                if (u64::from(v) >> b) & 1 == 1 {
+                    data[(pos / 8) as usize] |= 1 << (pos % 8);
+                }
+                pos += 1;
+            }
+        }
+        PackedBitVector {
+            m_NumItems: FlexU64(values.len() as u64),
+            m_Range: None,
+            m_Start: None,
+            m_Data: data,
+            m_BitSize: FlexU64(bits),
+        }
+    }
+
+    #[test]
+    fn packed_bit_vector_roundtrip() {
+        for bits in [1u64, 3, 7, 8, 11, 16, 20, 32] {
+            let max = if bits == 32 {
+                u32::MAX
+            } else {
+                (1u32 << bits) - 1
+            };
+            let values: Vec<u32> = (0..37u32)
+                .map(|i| i.wrapping_mul(2_654_435_761) & max)
+                .collect();
+            let pv = pack(&values, bits);
+            assert_eq!(
+                pv.unpack_ints(0, values.len() as u64).expect("ok"),
+                values,
+                "bits={bits}"
+            );
+            assert_eq!(
+                pv.unpack_ints(5, 3).expect("ok"),
+                values[5..8],
+                "offset, bits={bits}"
+            );
+        }
+        let pv = pack(&[1, 2], 8);
+        assert!(pv.unpack_ints(1, 2).is_err(), "past m_NumItems");
+        let mut short = pack(&[1, 2, 3], 16);
+        short.m_Data.truncate(3);
+        assert!(short.unpack_ints(0, 3).is_err(), "data too short");
+    }
+
+    #[test]
+    fn packed_floats_quantize() {
+        let mut pv = pack(&[0, 255, 51], 8);
+        pv.m_Range = Some(2.0);
+        pv.m_Start = Some(-1.0);
+        let f = pv.unpack_floats(0, 3).expect("ok");
+        assert!((f[0] + 1.0).abs() < 1e-6 && (f[1] - 1.0).abs() < 1e-6);
+        assert!((f[2] - (51.0 * 2.0 / 255.0 - 1.0)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn decompresses_synthetic_mesh() {
+        // One triangle: positions quantized to {0, 1} over range 1.
+        let mut verts = pack(&[0, 0, 0, 1, 0, 0, 0, 1, 0], 1);
+        verts.m_Range = Some(1.0);
+        verts.m_Start = Some(0.0);
+        let mut normals = pack(&[1, 1, 1, 1, 1, 1], 1); // x=y=0.5 -> z=sqrt(0.5)
+        normals.m_Range = Some(1.0);
+        normals.m_Start = Some(-0.5);
+        let cm = CompressedMesh {
+            m_Vertices: verts,
+            m_UV: PackedBitVector::default(),
+            m_Normals: normals,
+            m_NormalSigns: pack(&[1, 0, 1], 1),
+            m_Triangles: pack(&[0, 1, 2], 2),
+            m_UVInfo: None,
+        };
+        let u = decompress(&cm).expect("decompresses");
+        assert_eq!(
+            u.positions,
+            vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+        );
+        assert_eq!(u.indices, vec![0, 1, 2]);
+        let n = u.normals.expect("normals present");
+        assert!((n[0][2] - 0.5f32.sqrt()).abs() < 1e-5);
+        assert!(n[1][2] < 0.0, "sign bit 0 flips z");
+        assert!(u.uvs.is_none());
+        let bytes = repack_indices(&u.indices, false).expect("fits u16");
+        let sm = SubMesh {
+            firstByte: FlexU64(0),
+            indexCount: FlexU64(3),
+            topology: None,
+            baseVertex: None,
+        };
+        assert_eq!(
+            submesh_triangles(&bytes, &sm, false, 3).expect("ok"),
+            vec![0, 1, 2]
+        );
     }
 
     #[test]

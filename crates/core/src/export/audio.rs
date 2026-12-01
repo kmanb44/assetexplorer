@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 #[allow(non_snake_case)]
 struct AudioClipData {
     m_Name: String,
+    m_Length: Option<f32>,
     m_SubsoundIndex: Option<FlexI64>,
     m_Resource: Option<StreamedResource>,
 }
@@ -48,6 +49,8 @@ pub struct ExtractedAudio {
     pub container: AudioContainer,
     pub sample_rate: u32,
     pub channels: u8,
+    /// Clip length in seconds as recorded by Unity (`m_Length`).
+    pub length_secs: Option<f32>,
     pub bytes: Vec<u8>,
 }
 
@@ -79,6 +82,7 @@ pub fn extract_audio(file: &AssetFile, path_id: i64) -> Result<ExtractedAudio> {
         container,
         sample_rate,
         channels,
+        length_secs: clip.m_Length.filter(|l| l.is_finite() && *l >= 0.0),
         bytes,
     })
 }

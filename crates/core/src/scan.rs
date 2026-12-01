@@ -31,6 +31,11 @@ pub struct ScannedFile {
 pub fn classify(path: &Path) -> Option<FileKind> {
     let name = path.file_name()?.to_str()?;
     let lower = name.to_ascii_lowercase();
+    // Split files: `name.split0` stands for the reassembled `name`; the other
+    // parts (`.split1`, ...) are not indexed on their own.
+    if let Some(base) = name.strip_suffix(".split0") {
+        return classify(Path::new(base));
+    }
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -52,6 +57,31 @@ pub fn classify(path: &Path) -> Option<FileKind> {
     None
 }
 
+/// Extensions (lower-case) that may hold an AssetBundle under a name
+/// [`classify`] doesn't recognize. Files with no extension are checked too
+/// (Addressables and many games ship extensionless bundles).
+const SNIFF_EXTENSIONS: [&str; 4] = ["unity3d", "ab", "assetbundle", "bytes"];
+
+/// Classify by name, falling back to content: a file that may be a bundle
+/// (no extension, or one of [`SNIFF_EXTENSIONS`]) is a bundle if it starts
+/// with the UnityFS signature. Reads at most 8 bytes.
+pub fn classify_or_sniff(path: &Path) -> Option<FileKind> {
+    if let Some(kind) = classify(path) {
+        return Some(kind);
+    }
+    let candidate = match path.extension().and_then(|e| e.to_str()) {
+        None => true,
+        Some(ext) => SNIFF_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()),
+    };
+    if !candidate {
+        return None;
+    }
+    let mut magic = [0u8; 8];
+    let mut f = std::fs::File::open(path).ok()?;
+    std::io::Read::read_exact(&mut f, &mut magic).ok()?;
+    (&magic == b"UnityFS\0").then_some(FileKind::Bundle)
+}
+
 /// Recursively find indexable files under `root`.
 ///
 /// If `root` is itself a file it is returned as long as it can be classified.
@@ -60,7 +90,7 @@ pub fn classify(path: &Path) -> Option<FileKind> {
 pub fn scan(root: &Path) -> Result<Vec<ScannedFile>> {
     let meta = std::fs::metadata(root).map_err(|e| Error::io(root, e))?;
     if meta.is_file() {
-        return Ok(classify(root)
+        return Ok(classify_or_sniff(root)
             .map(|kind| ScannedFile {
                 path: root.to_path_buf(),
                 kind,
@@ -78,7 +108,7 @@ pub fn scan(root: &Path) -> Result<Vec<ScannedFile>> {
             if !entry.file_type().is_file() {
                 return None;
             }
-            let kind = classify(entry.path())?;
+            let kind = classify_or_sniff(entry.path())?;
             Some(ScannedFile {
                 path: entry.into_path(),
                 kind,
@@ -92,6 +122,32 @@ pub fn scan(root: &Path) -> Result<Vec<ScannedFile>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sniffs_extensionless_bundles() {
+        let dir = std::env::temp_dir().join(format!("ue-sniff-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("sub")).expect("temp dir");
+        std::fs::write(dir.join("sub").join("villagers"), b"UnityFS\0rest").expect("write");
+        std::fs::write(dir.join("textures.unity3d"), b"UnityFS\0rest").expect("write");
+        std::fs::write(dir.join("notabundle"), b"MZ\x90\0").expect("write");
+        std::fs::write(dir.join("short"), b"Unity").expect("write");
+        std::fs::write(dir.join("plugin.dll"), b"UnityFS\0").expect("write");
+        let found: Vec<String> = scan(&dir)
+            .expect("scan")
+            .into_iter()
+            .map(|f| {
+                assert_eq!(f.kind, FileKind::Bundle);
+                f.path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or_default()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(found, vec!["villagers", "textures.unity3d"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn classifies_unity_names() {
@@ -109,6 +165,10 @@ mod tests {
             ("levelx", None),
             ("level", None),
             ("UnityPlayer.dll", None),
+            ("sharedassets1.assets.split0", Some(FileKind::Serialized)),
+            ("level3.split0", Some(FileKind::Serialized)),
+            ("level3.split1", None),
+            ("sharedassets1.assets.resS.split0", None),
         ];
         for (name, expected) in cases {
             assert_eq!(classify(Path::new(name)), expected, "{name}");

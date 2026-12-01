@@ -1,7 +1,8 @@
 //! Indexing a build: load every file in parallel and list object metadata.
 
-use crate::asset_file::{class_name, load, AssetFile};
-use crate::error::Result;
+use crate::asset_file::{class_name, load_with, AssetFile, LoadOptions};
+use crate::error::{Error, Result};
+use crate::progress::Progress;
 use crate::scan::scan;
 use rayon::prelude::*;
 use serde::Serialize;
@@ -49,11 +50,39 @@ impl Catalog {
     /// Individual files that fail to load are recorded in
     /// [`Catalog::failures`] instead of aborting the whole scan.
     pub fn open(root: &Path) -> Result<Catalog> {
+        Self::open_with(root, &Progress::new())
+    }
+
+    /// [`Catalog::open`] with progress reporting and cancellation
+    /// (returns [`Error::Cancelled`] if cancelled).
+    pub fn open_with(root: &Path, progress: &Progress) -> Result<Catalog> {
+        Self::open_with_options(root, &LoadOptions::default(), progress)
+    }
+
+    /// [`Catalog::open_with`] with explicit [`LoadOptions`] (e.g. an external
+    /// `.tpk` type-tree database).
+    pub fn open_with_options(
+        root: &Path,
+        options: &LoadOptions,
+        progress: &Progress,
+    ) -> Result<Catalog> {
+        progress.start_stage("Scanning", 0);
         let scanned = scan(root)?;
+        progress.start_stage("Loading files", scanned.len() as u64);
         let results: Vec<_> = scanned
             .par_iter()
-            .map(|f| (f.path.clone(), load(&f.path, f.kind)))
+            .map(|f| {
+                if progress.is_cancelled() {
+                    return (f.path.clone(), Err(Error::Cancelled));
+                }
+                let result = load_with(&f.path, f.kind, options);
+                progress.advance();
+                (f.path.clone(), result)
+            })
             .collect();
+        if progress.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
 
         let mut catalog = Catalog::default();
         for (path, result) in results {
@@ -68,6 +97,24 @@ impl Catalog {
         Ok(catalog)
     }
 
+    /// Resolve a PPtr `(file_id, path_id)` found in file `from` to
+    /// `(file index, path_id)`. `file_id` 0 is the same file; others name an
+    /// external file, matched by file name against the loaded files.
+    pub fn resolve(&self, from: usize, file_id: i32, path_id: i64) -> Option<(usize, i64)> {
+        if path_id == 0 {
+            return None;
+        }
+        if file_id == 0 {
+            return self.files.get(from).map(|_| (from, path_id));
+        }
+        let name = self.files.get(from)?.external_file_name(file_id)?;
+        let index = self
+            .files
+            .iter()
+            .position(|f| f.file_name().eq_ignore_ascii_case(name))?;
+        Some((index, path_id))
+    }
+
     /// Metadata for every object in every file (files processed in parallel).
     pub fn objects(&self) -> Vec<ObjectEntry> {
         self.files
@@ -76,27 +123,69 @@ impl Catalog {
             .flat_map_iter(|(index, file)| file_objects(file, index))
             .collect()
     }
+
+    /// [`Catalog::objects`] with progress (one unit per file) and
+    /// cancellation.
+    pub fn objects_with(&self, progress: &Progress) -> Result<Vec<ObjectEntry>> {
+        progress.start_stage("Reading object names", self.files.len() as u64);
+        let entries = self
+            .files
+            .par_iter()
+            .enumerate()
+            .flat_map_iter(|(index, file)| {
+                let entries = if progress.is_cancelled() {
+                    Vec::new()
+                } else {
+                    file_objects(file, index)
+                };
+                progress.advance();
+                entries
+            })
+            .collect();
+        if progress.is_cancelled() {
+            return Err(Error::Cancelled);
+        }
+        Ok(entries)
+    }
 }
 
+/// Objects per parallel name-reading task within one file.
+const NAME_CHUNK: usize = 4096;
+
+/// Index one file: header data only, plus each object's `m_Name`. Large
+/// files are split into chunks read in parallel, each with its own buffered
+/// reader walking the objects in offset order.
 fn file_objects(file: &AssetFile, file_index: usize) -> Vec<ObjectEntry> {
-    let mut reader = file.open_reader().ok();
-    file.objects()
-        .map(|info| {
-            let name = reader
-                .as_mut()
-                .and_then(|r| file.object_name(info, r))
-                .filter(|n| !n.is_empty());
-            ObjectEntry {
-                path_id: info.m_PathID,
-                class_id: info.m_ClassID.0,
-                class_name: class_name(info.m_ClassID.0),
-                name,
-                source: file.label().to_owned(),
-                byte_size: info.m_Size,
-                file_index,
-            }
+    let mut infos: Vec<_> = file.objects().collect();
+    infos.sort_by_key(|i| i.m_Offset);
+    let source = file.label().to_owned();
+    let mut entries: Vec<ObjectEntry> = infos
+        .par_chunks(NAME_CHUNK)
+        .flat_map_iter(|chunk| {
+            let mut reader = file.open_reader().ok();
+            chunk
+                .iter()
+                .map(|info| {
+                    let name = reader
+                        .as_mut()
+                        .and_then(|r| file.object_name(info, r))
+                        .filter(|n| !n.is_empty());
+                    ObjectEntry {
+                        path_id: info.m_PathID,
+                        class_id: info.m_ClassID.0,
+                        class_name: class_name(info.m_ClassID.0),
+                        name,
+                        source: source.clone(),
+                        byte_size: info.m_Size,
+                        file_index,
+                    }
+                })
+                .collect::<Vec<_>>()
         })
-        .collect()
+        .collect();
+    // Keep the file's own object order (PathID order) for stable listings.
+    entries.sort_by_key(|e| e.path_id);
+    entries
 }
 
 /// Object counts per class name, most common first (ties by name).
