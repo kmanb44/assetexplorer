@@ -53,6 +53,14 @@ Download an archive for your platform from the
 Linux x64, and macOS on both Apple Silicon and Intel. Each one contains
 `assetexplorer` (CLI) and `assetexplorer-gui`.
 
+The binaries are not code-signed yet, so your OS may warn on first launch:
+
+- **Windows**: SmartScreen shows "Windows protected your PC". Click
+  **More info → Run anyway**.
+- **macOS**: Gatekeeper refuses to open it. Right-click the file and choose
+  **Open**, or run `xattr -d com.apple.quarantine assetexplorer*` in the
+  extracted folder.
+
 ### From source
 
 Requires a recent stable Rust toolchain (1.92 or newer).
