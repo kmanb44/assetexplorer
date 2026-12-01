@@ -5,3 +5,5 @@ tests/fixtures/sample_build/*
 # Local development notes
 CLAUDE.md
 ROADMAP.md
+
+site/demo.gif

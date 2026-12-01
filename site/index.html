@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssetExplorer – browse and extract Unity game assets</title>
+<meta name="description" content="A fast, cross-platform Rust tool for browsing and extracting textures, audio, meshes and scenes from Unity game builds. Desktop GUI and scriptable CLI.">
+<meta property="og:title" content="AssetExplorer">
+<meta property="og:description" content="Fast, safe Unity asset browser and extractor with a desktop GUI and a CLI.">
+<meta property="og:image" content="https://assetexplorer.kman.fyi/demo.gif">
+<meta property="og:url" content="https://assetexplorer.kman.fyi/">
+<style>
+:root{--bg:#0e1116;--fg:#e6edf3;--muted:#9aa4b2;--card:#161b22;--line:#262d38;--accent:#4f9cff;--accent-fg:#06101e}
+@media (prefers-color-scheme:light){:root{--bg:#fafbfc;--fg:#1b1f24;--muted:#58616c;--card:#fff;--line:#d8dee4;--accent:#1f6feb;--accent-fg:#fff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+a{color:var(--accent)}
+.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
+nav b{font-size:1.1rem}
+nav a{margin-left:18px;text-decoration:none;color:var(--muted)}
+nav a:hover{color:var(--fg)}
+header.hero{text-align:center;padding:48px 0 32px}
+h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:0 0 14px}
+.lead{color:var(--muted);font-size:1.15rem;max-width:640px;margin:0 auto 28px}
+.btn{display:inline-block;padding:11px 22px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);margin:4px}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.demo{display:block;width:100%;border-radius:12px;border:1px solid var(--line);margin:36px 0}
+h2{font-size:1.6rem;margin:56px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h3{margin:0 0 6px;font-size:1.05rem}
+.card p{margin:0;color:var(--muted);font-size:.95rem}
+pre{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;font-size:.88rem;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+.note{color:var(--muted);font-size:.92rem}
+footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 40px;color:var(--muted);font-size:.88rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <b>AssetExplorer</b>
+  <span><a href="#features">Features</a><a href="#download">Download</a><a href="#cli">CLI</a><a href="https://github.com/kmanb44/assetexplorer">GitHub</a></span>
+</nav>
+
+<header class="hero">
+  <h1>Crack open Unity builds.<br>Fast.</h1>
+  <p class="lead">Browse and extract textures, sprites, audio, meshes and whole scenes from Unity games. A desktop GUI and a scriptable CLI, written in Rust.</p>
+  <a class="btn primary" href="https://github.com/kmanb44/assetexplorer/releases/latest">Download latest release</a>
+  <a class="btn" href="https://github.com/kmanb44/assetexplorer">View on GitHub</a>
+</header>
+
+<img class="demo" src="demo.gif" alt="AssetExplorer vs AssetStudio indexing speed" loading="lazy">
+
+<section id="why">
+  <div class="grid">
+    <div class="card"><h3>Fast</h3><p>Files are indexed in parallel. Only metadata is read on open; payloads are decoded on demand. The list stays smooth with 100k+ rows.</p></div>
+    <div class="card"><h3>Safe on hostile input</h3><p>Game files are untrusted. Bad offsets, sizes or counts produce errors, never crashes.</p></div>
+    <div class="card"><h3>Batteries included</h3><p>GPU texture formats, FSB5 audio, compressed meshes, split files, AssetBundles and external type-tree databases.</p></div>
+  </div>
+</section>
+
+<section id="features">
+  <h2>What it extracts</h2>
+  <div class="grid">
+    <div class="card"><h3>Textures</h3><p>Texture2D to PNG: raw formats, BC1–BC7, Crunch, ETC/ETC2/EAC, ASTC, PVRTC and ATC.</p></div>
+    <div class="card"><h3>Sprites</h3><p>Cropped from their texture or SpriteAtlas, with packing rotation undone.</p></div>
+    <div class="card"><h3>Audio</h3><p>AudioClip to OGG or WAV, extracted from FSB5 banks. Vorbis is rewrapped losslessly.</p></div>
+    <div class="card"><h3>Meshes</h3><p>Mesh to binary glTF (.glb) with positions, normals, UVs and sub-meshes. Compressed meshes supported.</p></div>
+    <div class="card"><h3>Scenes &amp; prefabs</h3><p>Resolves GameObject, Transform, Renderer, Material and Texture, then exports a scene or subtree as one .glb.</p></div>
+    <div class="card"><h3>Everything else</h3><p>TextAssets, shaders, MonoBehaviours and any object as a JSON TypeTree dump.</p></div>
+  </div>
+  <p class="note">Supports Unity 5.x through 6000.x serialized files, UnityFS bundles (LZ4/LZMA) and stripped builds via AssetRipper .tpk packages.</p>
+</section>
+
+<section id="download">
+  <h2>Download</h2>
+  <div class="dl">
+    <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">Windows x64</a>
+    <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">Linux x64</a>
+    <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">macOS (Apple Silicon &amp; Intel)</a>
+  </div>
+  <p class="note">Each archive contains <code>assetexplorer</code> (CLI) and <code>assetexplorer-gui</code>. Binaries aren't code-signed yet: on Windows choose <b>More info → Run anyway</b>; on macOS right-click and choose <b>Open</b>.</p>
+</section>
+
+<section id="cli">
+  <h2>Scriptable CLI</h2>
+<pre><code># Summary counts plus an object table
+assetexplorer inspect "Game/Game_Data"
+
+# Export every texture to PNG
+assetexplorer export "Game/Game_Data" -o out/ --type Texture2D
+
+# Export a scene as a single .glb
+assetexplorer scene "Game/Game_Data" --file level0 -o level0.glb</code></pre>
+</section>
+
+<footer>
+  <p>Licensed under GPL-3.0-or-later. <a href="https://github.com/kmanb44/assetexplorer">Source</a> · <a href="https://github.com/kmanb44/assetexplorer/issues">Report a bug</a></p>
+  <p>AssetExplorer is an independent project, not affiliated with, sponsored or endorsed by Unity Technologies. "Unity" is a trademark of Unity Technologies and is used only to describe compatibility.</p>
+</footer>
+</div>
+</body>
+</html>
