@@ -16,26 +16,7 @@ pub struct About {
     tab: Tab,
 }
 
-const MIT: &str = "\
-MIT License
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the \"Software\"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.";
+const GPL: &str = include_str!("../../../LICENSE");
 
 /// (crate, purpose, license)
 const CREDITS: &[(&str, &str, &str)] = &[
@@ -109,13 +90,12 @@ impl About {
                     .show(ui, |ui| match self.tab {
                         Tab::Info => info(ui),
                         Tab::License => {
-                            ui.label("Licensed under either of MIT or Apache-2.0, at your option.");
-                            ui.hyperlink_to(
-                                "Apache License 2.0",
-                                "https://www.apache.org/licenses/LICENSE-2.0",
+                            ui.label(
+                                "Copyright (C) 2026 kmanb44 and AssetExplorer contributors.\n\
+                                 Licensed under the GNU General Public License v3.0 or later.",
                             );
                             ui.add_space(6.0);
-                            ui.label(egui::RichText::new(MIT).monospace().small());
+                            ui.label(egui::RichText::new(GPL).monospace().small());
                         }
                         Tab::Credits => {
                             ui.label("Built on these open-source crates:");

@@ -202,6 +202,10 @@ committed. When it is empty, the tests skip themselves.
 
 ## License
 
-Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
-at your option. Bundled third-party data is listed in
+Licensed under the [GNU General Public License v3.0 or later](LICENSE).
+You're free to use, modify and redistribute AssetExplorer, including
+commercially, as long as derived works stay open source under the same license.
+
+Versions up to and including v0.1.0 were released under MIT OR Apache-2.0.
+Bundled third-party data is listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
