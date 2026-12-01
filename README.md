@@ -190,9 +190,7 @@ cargo fmt --all
 
 Integration tests run against a real Unity build placed by hand in
 `tests/fixtures/sample_build/`. That folder is git-ignored and is never
-committed. When it is empty, the tests skip themselves. Progress is tracked
-in [`ROADMAP.md`](ROADMAP.md); project conventions are in
-[`CLAUDE.md`](CLAUDE.md).
+committed. When it is empty, the tests skip themselves.
 
 ## License
 
