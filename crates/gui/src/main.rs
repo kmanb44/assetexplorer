@@ -4,9 +4,12 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about;
 mod app;
 mod audio;
+mod classes;
 mod list;
+mod log;
 mod preview;
 mod scene_ui;
 mod worker;

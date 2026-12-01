@@ -113,9 +113,16 @@ unity-explorer-gui "Game/Game_Data"  # open at start-up
 - **Scene Hierarchy tab**: pick a scene or assets file and browse its
   GameObject tree. Selecting a node previews the assembled subtree in 3D;
   any subtree or the whole file can be exported as `.glb`.
-- **Export Selected / Export Filtered**, with a progress bar and Cancel.
+- **Asset Classes tab**: every class used by the loaded files, grouped by
+  Unity version, with its full type-tree field layout.
+- **Export menu**: All / Selected / Filtered assets with a progress bar and
+  Cancel, the asset list as CSV or JSON, and all class structures as text.
   Selected objects without a dedicated exporter are dumped as JSON.
-- **File → Load Type-Tree Database (.tpk)…** for stripped builds.
+- **Filter Type menu**: one-click presets (textures, audio, meshes, scripts…).
+- **Log window** (View → Log): timestamped load/export messages, optional
+  debug detail, copy and save to file.
+- **Options → Load Type-Tree Database (.tpk)…** for stripped builds.
+- **Help → About**: version, license and credits.
 
 ### Architecture
 

@@ -1,6 +1,9 @@
 //! Main application window.
 
+use crate::about::About;
+use crate::classes::ClassesState;
 use crate::list::{container_name, ListState, SortColumn};
+use crate::log::{Level, Log};
 use crate::preview::PreviewPane;
 use crate::scene_ui::{SceneAction, SceneState};
 use crate::worker::{Message, Worker};
@@ -23,7 +26,29 @@ const ROW_HEIGHT: f32 = 20.0;
 enum Mode {
     Assets,
     Scene,
+    Classes,
 }
+
+/// Filter Type → presets: (label, class names).
+const TYPE_PRESETS: &[(&str, &[&str])] = &[
+    (
+        "Textures & Sprites",
+        &["Texture2D", "Sprite", "Cubemap", "Texture3D"],
+    ),
+    ("Audio", &["AudioClip"]),
+    ("Meshes", &["Mesh"]),
+    ("Text & Shaders", &["TextAsset", "Shader"]),
+    ("Scripts (MonoBehaviour)", &["MonoBehaviour", "MonoScript"]),
+    ("Materials", &["Material"]),
+    (
+        "Animation",
+        &["AnimationClip", "Animator", "AnimatorController", "Avatar"],
+    ),
+    (
+        "Scene objects",
+        &["GameObject", "Transform", "RectTransform"],
+    ),
+];
 
 pub struct App {
     worker: Worker,
@@ -51,6 +76,59 @@ pub struct App {
     scene: SceneState,
     /// (file index, PathID) → index into `entries`.
     entry_index: HashMap<(usize, i64), usize>,
+    log: Log,
+    about: About,
+    classes: ClassesState,
+    /// Options → open the output folder when an export finishes.
+    open_after_export: bool,
+    /// Options → "Export Filtered/All" also dumps classes without an exporter.
+    json_for_filtered: bool,
+    /// Export → Class Structures was chosen before they were read.
+    export_classes_pending: bool,
+}
+
+#[derive(Clone, Copy)]
+enum ListFormat {
+    Csv,
+    Json,
+}
+
+fn csv_field(s: &str) -> String {
+    if s.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", s.replace('"', "\"\""))
+    } else {
+        s.to_owned()
+    }
+}
+
+fn asset_list_csv(entries: &[ObjectEntry]) -> String {
+    let mut out = String::from("Name,Type,ClassID,PathID,Size,Source\n");
+    for e in entries {
+        out.push_str(&format!(
+            "{},{},{},{},{},{}\n",
+            csv_field(e.name.as_deref().unwrap_or("")),
+            csv_field(&e.class_name),
+            e.class_id,
+            e.path_id,
+            e.byte_size,
+            csv_field(&e.source)
+        ));
+    }
+    out
+}
+
+/// Open `dir` in the system file manager.
+fn reveal(dir: &std::path::Path, log: &mut Log) {
+    let program = if cfg!(target_os = "windows") {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    if let Err(e) = std::process::Command::new(program).arg(dir).spawn() {
+        log.warn(format!("Could not open {}: {e}", dir.display()));
+    }
 }
 
 impl App {
@@ -84,7 +162,19 @@ impl App {
             mode: Mode::Assets,
             scene: SceneState::default(),
             entry_index: HashMap::new(),
+            log: Log::default(),
+            about: About::default(),
+            classes: ClassesState::default(),
+            open_after_export: false,
+            json_for_filtered: false,
+            export_classes_pending: false,
         };
+        app.log.info(format!(
+            "Unity Asset Explorer {} started ({} {})",
+            unity_explorer_core::VERSION,
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        ));
         if let Some(path) = open {
             app.open(path);
         }
@@ -93,10 +183,22 @@ impl App {
 
     fn open(&mut self, path: PathBuf) {
         if self.worker.is_busy() {
-            self.status = "Busy: cancel the current task first.".into();
+            self.report(Level::Warn, "Busy: cancel the current task first.");
             return;
         }
+        self.log.info(format!(
+            "Loading \"{}\" (type trees: {})",
+            path.display(),
+            self.load_options.type_trees.source()
+        ));
         self.worker.open(path, self.load_options.clone());
+    }
+
+    /// Show `msg` in the status bar and record it in the log.
+    fn report(&mut self, level: Level, msg: impl Into<String>) {
+        let msg = msg.into();
+        self.log.push(level, msg.clone());
+        self.status = msg;
     }
 
     fn handle_messages(&mut self, ctx: &egui::Context) {
@@ -104,6 +206,31 @@ impl App {
             match message {
                 Message::Opened { root, result } => match result {
                     Ok((catalog, entries)) => {
+                        for f in &catalog.files {
+                            self.log.debug(format!(
+                                "Loaded \"{}\" (Unity {}, {} objects)",
+                                f.label(),
+                                f.unity_version().as_deref().unwrap_or("?"),
+                                f.object_count()
+                            ));
+                        }
+                        for f in &catalog.failures {
+                            self.log.warn(format!(
+                                "Could not load \"{}\": {}",
+                                f.path.display(),
+                                f.message
+                            ));
+                        }
+                        let exportable = entries
+                            .iter()
+                            .filter(|e| ExportKind::for_class(e.class_id).is_some())
+                            .count();
+                        self.log.info(format!(
+                            "Finished loading {} file(s) with {} objects ({} exportable assets)",
+                            catalog.files.len(),
+                            entries.len(),
+                            exportable
+                        ));
                         self.status = format!(
                             "{}: {} file(s), {} object(s){}",
                             root.display(),
@@ -115,6 +242,10 @@ impl App {
                                 format!(", {} file(s) failed to load", catalog.failures.len())
                             }
                         );
+                        self.classes.reset();
+                        if self.mode == Mode::Classes {
+                            self.mode = Mode::Assets;
+                        }
                         self.load_failures = catalog.failures.clone();
                         self.counts = class_counts(&entries);
                         self.entry_index = entries
@@ -138,7 +269,10 @@ impl App {
                         self.list.mark_dirty();
                         self.preview.clear(&mut self.viewer);
                     }
-                    Err(err) => self.status = format!("Could not open {}: {err}", root.display()),
+                    Err(err) => self.report(
+                        Level::Error,
+                        format!("Could not open {}: {err}", root.display()),
+                    ),
                 },
                 Message::Preview { token, preview } => {
                     if token == self.worker.latest_preview_token() {
@@ -146,16 +280,40 @@ impl App {
                     }
                 }
                 Message::Exported { out_dir, report } => {
-                    self.status = format!(
-                        "{}Exported {} file(s) to {} ({} failed, {} without an exporter)",
-                        if report.cancelled { "Cancelled. " } else { "" },
-                        report.exported.len(),
-                        out_dir.display(),
-                        report.failed.len(),
-                        report.skipped
+                    for f in &report.exported {
+                        self.log.debug(format!("Wrote {}", f.path.display()));
+                    }
+                    for f in &report.failed {
+                        self.log.error(format!(
+                            "Export failed: {} {} '{}' (PathID {}): {}",
+                            container_name(&f.source),
+                            f.class_name,
+                            f.name.as_deref().unwrap_or("-"),
+                            f.path_id,
+                            f.message
+                        ));
+                    }
+                    let level = if report.failed.is_empty() {
+                        Level::Info
+                    } else {
+                        Level::Warn
+                    };
+                    self.report(
+                        level,
+                        format!(
+                            "{}Exported {} file(s) to {} ({} failed, {} without an exporter)",
+                            if report.cancelled { "Cancelled. " } else { "" },
+                            report.exported.len(),
+                            out_dir.display(),
+                            report.failed.len(),
+                            report.skipped
+                        ),
                     );
                     if !report.failed.is_empty() {
                         self.show_problems = true;
+                    }
+                    if self.open_after_export && !report.exported.is_empty() {
+                        reveal(&out_dir, &mut self.log);
                     }
                     self.export_failures = report.failed;
                 }
@@ -163,22 +321,52 @@ impl App {
                     if self.scene.file_index == Some(file_index) {
                         match result {
                             Ok(graph) => {
-                                self.status = format!(
-                                    "Hierarchy: {} node(s), {} root(s)",
-                                    graph.nodes.len(),
-                                    graph.roots.len()
+                                self.report(
+                                    Level::Info,
+                                    format!(
+                                        "Hierarchy: {} node(s), {} root(s)",
+                                        graph.nodes.len(),
+                                        graph.roots.len()
+                                    ),
                                 );
                                 self.scene.graph = Some(graph);
                             }
                             Err(e) => {
-                                self.status = format!("Could not read hierarchy: {e}");
+                                self.report(Level::Error, format!("Could not read hierarchy: {e}"));
                                 self.scene.file_index = None;
                             }
                         }
                     }
                 }
+                Message::Classes { result } => {
+                    self.classes.loading = false;
+                    match result {
+                        Ok(data) => {
+                            self.log
+                                .info(format!("Read {} class structure(s)", data.len()));
+                            self.classes.data = Some(data);
+                            if std::mem::take(&mut self.export_classes_pending) {
+                                self.export_class_structures();
+                            }
+                        }
+                        Err(e) => {
+                            self.export_classes_pending = false;
+                            self.report(Level::Error, format!("Class structures: {e}"));
+                        }
+                    }
+                }
                 Message::SceneExported { path, result } => {
-                    self.status = match result {
+                    if let Ok(s) = &result {
+                        for w in &s.warnings {
+                            self.log.warn(format!("Scene export: {w}"));
+                        }
+                    }
+                    let level = if result.is_ok() {
+                        Level::Info
+                    } else {
+                        Level::Error
+                    };
+                    let msg = match result {
                         Ok(s) => format!(
                             "Wrote {} ({} nodes, {} meshes, {} materials, {} textures{})",
                             path.display(),
@@ -194,6 +382,7 @@ impl App {
                         ),
                         Err(e) => format!("Scene export failed: {e}"),
                     };
+                    self.report(level, msg);
                 }
             }
         }
@@ -215,11 +404,11 @@ impl App {
             return;
         };
         if entries.is_empty() {
-            self.status = "Nothing to export.".into();
+            self.report(Level::Warn, "Nothing to export.");
             return;
         }
         if self.worker.is_busy() {
-            self.status = "Busy: cancel the current task first.".into();
+            self.report(Level::Warn, "Busy: cancel the current task first.");
             return;
         }
         let exportable = entries
@@ -227,13 +416,17 @@ impl App {
             .filter(|e| ExportKind::select(e.class_id, &options).is_some())
             .count();
         if exportable == 0 {
-            self.status = "None of these objects have an exporter (select them and use Export Selected to dump JSON).".into();
+            self.report(Level::Warn, "None of these objects have an exporter (select them and use Export Selected to dump JSON).");
             return;
         }
         if let Some(dir) = rfd::FileDialog::new()
             .set_title("Export to folder")
             .pick_folder()
         {
+            self.log.info(format!(
+                "Exporting {exportable} object(s) to \"{}\"",
+                dir.display()
+            ));
             self.worker.export(catalog, entries, dir, options);
         }
     }
@@ -253,6 +446,8 @@ impl App {
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
+        let has = self.catalog.is_some();
+        let idle = !self.worker.is_busy();
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
                 if ui.button("Open Folder…").clicked() {
@@ -271,26 +466,49 @@ impl App {
                         self.open(file);
                     }
                 }
+                if ui
+                    .add_enabled(has && idle, egui::Button::new("Reload"))
+                    .clicked()
+                {
+                    ui.close();
+                    if let Some(root) = self.root.clone() {
+                        self.open(root);
+                    }
+                }
+                if ui
+                    .add_enabled(has && idle, egui::Button::new("Close"))
+                    .clicked()
+                {
+                    ui.close();
+                    self.close();
+                }
+                ui.separator();
+                if ui.button("Quit").clicked() {
+                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+
+            ui.menu_button("Options", |ui| {
+                ui.checkbox(
+                    &mut self.json_for_filtered,
+                    "Export All/Filtered: dump other classes as JSON",
+                )
+                .on_hover_text(
+                    "Also write GameObjects, Materials, etc. as JSON TypeTree dumps. \
+                     Export Selected always does this.",
+                );
+                ui.checkbox(
+                    &mut self.open_after_export,
+                    "Open output folder after export",
+                );
+                ui.checkbox(
+                    &mut self.scene.embed_textures,
+                    "Embed textures in scene .glb exports",
+                );
                 ui.separator();
                 if ui.button("Load Type-Tree Database (.tpk)…").clicked() {
                     ui.close();
-                    if let Some(file) = rfd::FileDialog::new()
-                        .add_filter("AssetRipper type-tree package", &["tpk"])
-                        .pick_file()
-                    {
-                        match TypeTreeDatabase::from_file(&file) {
-                            Ok(db) => {
-                                self.load_options.type_trees = db;
-                                self.status = format!("Using type trees from {}", file.display());
-                                if let Some(root) = self.root.clone() {
-                                    self.open(root);
-                                }
-                            }
-                            Err(e) => {
-                                self.status = format!("Could not load {}: {e}", file.display())
-                            }
-                        }
-                    }
+                    self.load_tpk();
                 }
                 let custom = self.load_options.type_trees.source() != "embedded";
                 if ui
@@ -299,16 +517,36 @@ impl App {
                 {
                     ui.close();
                     self.load_options.type_trees = TypeTreeDatabase::embedded();
+                    self.log.info("Using the embedded type-tree database");
                     if let Some(root) = self.root.clone() {
                         self.open(root);
                     }
                 }
-                ui.separator();
-                let has = self.catalog.is_some();
+                ui.label(
+                    egui::RichText::new(format!(
+                        "Type trees: {}",
+                        self.load_options.type_trees.source()
+                    ))
+                    .weak(),
+                );
+            });
+
+            ui.menu_button("Export", |ui| {
+                let options = ExportOptions {
+                    json_for_other_classes: self.json_for_filtered,
+                };
+                if ui
+                    .add_enabled(has && idle, egui::Button::new("All Assets…"))
+                    .clicked()
+                {
+                    ui.close();
+                    let entries = self.entries.clone();
+                    self.start_export(entries, options);
+                }
                 if ui
                     .add_enabled(
-                        has && !self.selection.is_empty(),
-                        egui::Button::new("Export Selected…"),
+                        has && idle && !self.selection.is_empty(),
+                        egui::Button::new("Selected Assets…"),
                     )
                     .clicked()
                 {
@@ -317,26 +555,297 @@ impl App {
                     self.start_export(entries, Self::SELECTED_OPTIONS);
                 }
                 if ui
-                    .add_enabled(has, egui::Button::new("Export Filtered…"))
+                    .add_enabled(has && idle, egui::Button::new("Filtered Assets…"))
                     .clicked()
                 {
                     ui.close();
                     let entries = self.filtered_entries();
-                    self.start_export(entries, ExportOptions::default());
+                    self.start_export(entries, options);
                 }
                 ui.separator();
-                if ui.button("Quit").clicked() {
-                    ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+                ui.menu_button("Asset List", |ui| {
+                    for (label, format) in [
+                        ("All (CSV)…", ListFormat::Csv),
+                        ("All (JSON)…", ListFormat::Json),
+                    ] {
+                        if ui.add_enabled(has, egui::Button::new(label)).clicked() {
+                            ui.close();
+                            let entries = self.entries.clone();
+                            self.save_asset_list(&entries, format);
+                        }
+                    }
+                    for (label, format) in [
+                        ("Filtered (CSV)…", ListFormat::Csv),
+                        ("Filtered (JSON)…", ListFormat::Json),
+                    ] {
+                        if ui.add_enabled(has, egui::Button::new(label)).clicked() {
+                            ui.close();
+                            let entries = self.filtered_entries();
+                            self.save_asset_list(&entries, format);
+                        }
+                    }
+                });
+                if ui
+                    .add_enabled(has, egui::Button::new("Class Structures…"))
+                    .clicked()
+                {
+                    ui.close();
+                    self.export_class_structures();
                 }
             });
+
+            ui.menu_button("Filter Type", |ui| {
+                if ui.button("All Types").clicked() {
+                    ui.close();
+                    self.list.class_filter.clear();
+                    self.list.mark_dirty();
+                }
+                if ui.button("Exportable Types").clicked() {
+                    ui.close();
+                    self.set_type_filter(|class_id, _| ExportKind::for_class(class_id).is_some());
+                }
+                ui.separator();
+                for (label, classes) in TYPE_PRESETS {
+                    if ui.button(*label).clicked() {
+                        ui.close();
+                        self.set_type_filter(|_, name| classes.contains(&name));
+                    }
+                }
+                ui.separator();
+                if ui.button("Clear Search").clicked() {
+                    ui.close();
+                    self.list.search.clear();
+                    self.list.mark_dirty();
+                }
+            });
+
             ui.menu_button("View", |ui| {
+                if has {
+                    ui.radio_value(&mut self.mode, Mode::Assets, "Asset List");
+                    ui.radio_value(&mut self.mode, Mode::Scene, "Scene Hierarchy");
+                    ui.radio_value(&mut self.mode, Mode::Classes, "Asset Classes");
+                    ui.separator();
+                }
+                if ui.button("Log…").clicked() {
+                    ui.close();
+                    self.log.open = true;
+                }
                 if ui.button("Problems…").clicked() {
                     ui.close();
                     self.show_problems = true;
                 }
+                ui.separator();
                 egui::widgets::global_theme_preference_buttons(ui);
             });
+
+            ui.menu_button("Debug", |ui| {
+                ui.checkbox(&mut self.log.open, "Show log window");
+                ui.checkbox(&mut self.log.show_debug, "Show debug messages in log");
+                if ui.button("Save Log to File…").clicked() {
+                    ui.close();
+                    if let Some(path) = rfd::FileDialog::new()
+                        .add_filter("Text", &["txt", "log"])
+                        .set_file_name("unity-explorer.log")
+                        .save_file()
+                    {
+                        match self.log.save(&path) {
+                            Ok(()) => {
+                                self.report(Level::Info, format!("Log saved to {}", path.display()))
+                            }
+                            Err(e) => self.report(Level::Error, format!("Could not save log: {e}")),
+                        }
+                    }
+                }
+                ui.separator();
+                if ui
+                    .add_enabled(
+                        self.focused.is_some(),
+                        egui::Button::new("Copy Asset Info (JSON)"),
+                    )
+                    .clicked()
+                {
+                    ui.close();
+                    if let Some(e) = self.focused.and_then(|i| self.entries.get(i)) {
+                        let text = serde_json::to_string_pretty(e).unwrap_or_default();
+                        ui.ctx().copy_text(text);
+                        self.status = "Asset info copied to the clipboard.".into();
+                    }
+                }
+                if ui
+                    .add_enabled(has, egui::Button::new("Copy Loaded File List"))
+                    .clicked()
+                {
+                    ui.close();
+                    if let Some(catalog) = &self.catalog {
+                        let text: String = catalog
+                            .files
+                            .iter()
+                            .map(|f| {
+                                format!(
+                                    "{}\tUnity {}\t{} objects\n",
+                                    f.label(),
+                                    f.unity_version().as_deref().unwrap_or("?"),
+                                    f.object_count()
+                                )
+                            })
+                            .collect();
+                        ui.ctx().copy_text(text);
+                        self.status = "File list copied to the clipboard.".into();
+                    }
+                }
+            });
+
+            ui.menu_button("Help", |ui| {
+                if ui.button("About…").clicked() {
+                    ui.close();
+                    self.about.open = true;
+                }
+            });
         });
+    }
+
+    fn close(&mut self) {
+        self.log.info("Closed the current folder");
+        self.catalog = None;
+        self.root = None;
+        self.entries.clear();
+        self.counts.clear();
+        self.entry_index.clear();
+        self.selection.clear();
+        self.anchor = None;
+        self.focused = None;
+        self.load_failures.clear();
+        self.export_failures.clear();
+        self.classes.reset();
+        self.scene.reset(Vec::new());
+        self.mode = Mode::Assets;
+        self.list.class_filter.clear();
+        self.list.mark_dirty();
+        self.preview.clear(&mut self.viewer);
+        self.status =
+            "Open a game data folder (File → Open Folder…) or drop one onto the window.".into();
+    }
+
+    fn load_tpk(&mut self) {
+        let Some(file) = rfd::FileDialog::new()
+            .add_filter("AssetRipper type-tree package", &["tpk"])
+            .pick_file()
+        else {
+            return;
+        };
+        match TypeTreeDatabase::from_file(&file) {
+            Ok(db) => {
+                self.load_options.type_trees = db;
+                self.report(
+                    Level::Info,
+                    format!("Using type trees from {}", file.display()),
+                );
+                if let Some(root) = self.root.clone() {
+                    self.open(root);
+                }
+            }
+            Err(e) => self.report(
+                Level::Error,
+                format!("Could not load {}: {e}", file.display()),
+            ),
+        }
+    }
+
+    /// Show only classes matching `keep(class_id, class_name)`.
+    fn set_type_filter(&mut self, keep: impl Fn(i32, &str) -> bool) {
+        self.list.class_filter = self
+            .entries
+            .iter()
+            .filter(|e| keep(e.class_id, &e.class_name))
+            .map(|e| e.class_name.clone())
+            .collect();
+        if self.list.class_filter.is_empty() {
+            self.status = "No objects of those types are loaded.".into();
+        }
+        self.mode = Mode::Assets;
+        self.list.mark_dirty();
+    }
+
+    fn save_asset_list(&mut self, entries: &[ObjectEntry], format: ListFormat) {
+        let (ext, name) = match format {
+            ListFormat::Csv => ("csv", "assets.csv"),
+            ListFormat::Json => ("json", "assets.json"),
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter(ext.to_uppercase(), &[ext])
+            .set_file_name(name)
+            .save_file()
+        else {
+            return;
+        };
+        let text = match format {
+            ListFormat::Csv => asset_list_csv(entries),
+            ListFormat::Json => serde_json::to_string_pretty(entries).unwrap_or_default(),
+        };
+        match std::fs::write(&path, text) {
+            Ok(()) => self.report(
+                Level::Info,
+                format!("Wrote {} asset(s) to {}", entries.len(), path.display()),
+            ),
+            Err(e) => self.report(
+                Level::Error,
+                format!("Could not write {}: {e}", path.display()),
+            ),
+        }
+    }
+
+    fn request_classes(&mut self) {
+        if self.classes.data.is_some() || self.classes.loading {
+            return;
+        }
+        let Some(catalog) = self.catalog.clone() else {
+            return;
+        };
+        if self.worker.is_busy() {
+            return;
+        }
+        self.classes.loading = true;
+        self.worker.classes(catalog);
+    }
+
+    fn export_class_structures(&mut self) {
+        let Some(data) = self.classes.data.clone() else {
+            self.export_classes_pending = true;
+            self.request_classes();
+            if !self.classes.loading {
+                self.report(Level::Warn, "Busy: cancel the current task first.");
+                self.export_classes_pending = false;
+            }
+            return;
+        };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Text", &["txt"])
+            .set_file_name("class_structures.txt")
+            .save_file()
+        else {
+            return;
+        };
+        let mut text = String::new();
+        for c in data.iter() {
+            text.push_str(&format!(
+                "// Unity {} - {} ({}), {} object(s)\n{}\n",
+                c.unity_version, c.class_name, c.class_id, c.object_count, c.tree
+            ));
+        }
+        match std::fs::write(&path, text) {
+            Ok(()) => self.report(
+                Level::Info,
+                format!(
+                    "Wrote {} class structure(s) to {}",
+                    data.len(),
+                    path.display()
+                ),
+            ),
+            Err(e) => self.report(
+                Level::Error,
+                format!("Could not write {}: {e}", path.display()),
+            ),
+        }
     }
 
     fn status_bar(&mut self, ui: &mut egui::Ui) {
@@ -772,7 +1281,13 @@ impl eframe::App for App {
             .resizable(true)
             .default_size(460.0)
             .min_size(280.0)
-            .show(ui, |ui| self.preview.ui(ui, &mut self.viewer));
+            .show(ui, |ui| {
+                if self.mode == Mode::Classes {
+                    self.classes.tree_ui(ui);
+                } else {
+                    self.preview.ui(ui, &mut self.viewer);
+                }
+            });
         egui::CentralPanel::default().show(ui, |ui| {
             if self.catalog.is_none() {
                 ui.centered_and_justified(|ui| {
@@ -785,11 +1300,20 @@ impl eframe::App for App {
                 return;
             }
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.mode, Mode::Assets, "Assets");
+                ui.selectable_value(&mut self.mode, Mode::Assets, "Asset List");
                 ui.selectable_value(&mut self.mode, Mode::Scene, "Scene Hierarchy");
+                ui.selectable_value(&mut self.mode, Mode::Classes, "Asset Classes")
+                    .on_hover_text(
+                        "Field layout (type tree) of every class in the loaded files, \
+                         per Unity version. Handy for modding and writing tools.",
+                    );
             });
             ui.separator();
+            if self.mode == Mode::Classes {
+                self.request_classes();
+            }
             match self.mode {
+                Mode::Classes => self.classes.list_ui(ui),
                 Mode::Assets => {
                     self.search_bar(ui);
                     ui.separator();
@@ -806,6 +1330,8 @@ impl eframe::App for App {
             self.keyboard_nav(&ctx);
         }
         self.problems_window(&ctx);
+        self.log.window(&ctx);
+        self.about.window(&ctx);
 
         if hovering {
             let rect = ctx.content_rect();

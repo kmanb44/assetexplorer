@@ -331,6 +331,16 @@ impl AssetFile {
         })
     }
 
+    /// The type tree describing the object `info`.
+    pub(crate) fn type_tree(&self, info: &ObjectInfo) -> Result<rabex::typetree::TypeTreeNode> {
+        contain("typetree lookup", || {
+            self.serialized
+                .get_typetree_for(info, &*self.types.provider)
+                .map(|tt| tt.into_owned())
+                .map_err(|e| Error::parse("typetree", e))
+        })
+    }
+
     /// Best-effort object name (`m_Name`), `None` if the type has no name or
     /// reading it fails.
     pub(crate) fn object_name(

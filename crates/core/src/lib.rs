@@ -19,6 +19,7 @@ mod physical;
 mod progress;
 pub mod scan;
 pub mod scene;
+pub mod structure;
 
 pub use asset_file::{class_name, load, load_with, AssetFile, LoadOptions, TypeTreeDatabase};
 pub use error::{Error, Result};

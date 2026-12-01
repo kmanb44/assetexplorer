@@ -112,3 +112,14 @@ Progress is tracked here. Check a box only when the work is done **and**
 > Verified on Among Us, Lethal Company and Outer Wilds: 3,099 clips exported
 > with 0 failures, and all decode cleanly in ffmpeg. Outer Wilds 25-clip
 > sample: 112.7 s → 5.0 s.
+## GUI polish (AssetStudio parity)
+
+- [x] Log window (View → Log / Debug menu): timestamped Info/Warning/Error/Debug lines, filter, copy, save to file.
+- [x] Asset Classes tab: every class per Unity version with its type-tree field layout (core `structure::class_structures`).
+- [x] Help → About: info, MIT/Apache license text, third-party credits.
+- [x] New menus: Options (JSON for other classes, open folder after export, embed scene textures, `.tpk`), Export (All/Selected/Filtered, asset list CSV/JSON, class structures), Filter Type presets, View tabs, Debug (log, copy asset info / file list), File → Reload/Close.
+
+> Verified by driving the release build on Outer Wilds: 81 classes listed
+> for Unity 2019.4.39f1, Mesh layout matches AssetStudio's, log and About
+> windows open from the menus. Reading class structures for the whole game
+> takes several seconds (runs in the background with progress).

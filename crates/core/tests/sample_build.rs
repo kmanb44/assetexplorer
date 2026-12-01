@@ -783,3 +783,21 @@ fn scene_hierarchy_and_assembled_glb() {
         assert!(sub.len() <= glb.len());
     }
 }
+
+#[test]
+fn class_structures_cover_every_class() {
+    let Some((catalog, objects)) = catalog() else {
+        return;
+    };
+    let progress = unity_explorer_core::Progress::new();
+    let classes = unity_explorer_core::structure::class_structures(&catalog, &progress)
+        .expect("class structures");
+    let total: usize = classes.iter().map(|c| c.object_count).sum();
+    assert_eq!(total, objects.len());
+    let mesh = classes
+        .iter()
+        .find(|c| c.class_id == 43)
+        .expect("fixture has meshes");
+    assert!(mesh.tree.starts_with("Mesh Base"), "{}", mesh.tree);
+    assert!(mesh.tree.contains("m_SubMeshes"));
+}

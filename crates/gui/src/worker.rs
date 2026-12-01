@@ -14,6 +14,7 @@ use unity_explorer_core::export::{export_entries_with, ExportOptions, ExportRepo
 use unity_explorer_core::scene::{
     export_scene_glb, scene_graph_with, SceneExportOptions, SceneExportStats, SceneGraph,
 };
+use unity_explorer_core::structure::{class_structures, ClassStructure};
 use unity_explorer_core::{Catalog, Error, LoadOptions, ObjectEntry, Progress};
 
 /// A finished job.
@@ -37,6 +38,9 @@ pub enum Message {
     SceneExported {
         path: PathBuf,
         result: Result<SceneExportStats, String>,
+    },
+    Classes {
+        result: Result<Arc<Vec<ClassStructure>>, String>,
     },
 }
 
@@ -81,6 +85,7 @@ impl Worker {
                     | Message::Exported { .. }
                     | Message::SceneGraph { .. }
                     | Message::SceneExported { .. }
+                    | Message::Classes { .. }
             )
         }) {
             self.task = None;
@@ -217,6 +222,16 @@ impl Worker {
             ctx.request_repaint();
         });
         token
+    }
+
+    /// Read the type-tree layout of every class in the catalog.
+    pub fn classes(&mut self, catalog: Arc<Catalog>) {
+        self.spawn_task("Reading class structures".into(), move |progress, tx| {
+            let result = class_structures(&catalog, progress)
+                .map(Arc::new)
+                .map_err(|e| e.to_string());
+            let _ = tx.send(Message::Classes { result });
+        });
     }
 
     /// Export subtrees (empty = whole file) as one GLB.
