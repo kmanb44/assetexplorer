@@ -22,6 +22,13 @@ GUI and a scriptable CLI.
 > sponsored or endorsed by Unity Technologies; "Unity" is a trademark of
 > Unity Technologies and is used here only to describe compatibility.
 
+> **Intended use:** modding, preservation, interoperability and studying
+> games you own or are licensed to use. Game assets are the property of their
+> creators and are usually covered by the game's license or EULA, and many
+> licenses restrict extracting or redistributing them. Check yours, and don't
+> use this tool to pirate, redistribute or resell other people's work. You are
+> responsible for how you use it.
+
 - **Fast**: files are indexed in parallel with `rayon`. Only metadata is read
   on open, and payloads are decoded on demand.
 - **Safe on hostile input**: game files are treated as untrusted. Bad offsets,
