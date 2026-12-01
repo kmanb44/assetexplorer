@@ -5,6 +5,15 @@
 
 # AssetExplorer
 
+<p align="center">
+  <a href="https://github.com/kmanb44/assetexplorer/releases/latest"><img src="https://img.shields.io/github/v/release/kmanb44/assetexplorer?label=release" alt="Latest release"></a>
+  <a href="https://github.com/kmanb44/assetexplorer/releases"><img src="https://img.shields.io/github/downloads/kmanb44/assetexplorer/total?label=downloads" alt="Total downloads"></a>
+  <a href="https://github.com/kmanb44/assetexplorer/releases/latest"><img src="https://img.shields.io/badge/Download-latest%20release-1f6feb" alt="Download latest release"></a>
+  <br>
+  <a href="https://github.com/kmanb44/assetexplorer/actions/workflows/ci.yml"><img src="https://github.com/kmanb44/assetexplorer/actions/workflows/ci.yml/badge.svg?branch=main" alt="Build status"></a>
+  <a href="https://github.com/kmanb44/assetexplorer/actions/workflows/release.yml"><img src="https://img.shields.io/badge/Download-latest%20build-2ea043" alt="Latest build"></a>
+</p>
+
 A fast, cross-platform Rust tool for browsing and extracting assets from Unity
 game builds: textures, sprites, audio, meshes, whole scene hierarchies, text
 assets, shaders and any object's raw TypeTree data. It comes with a desktop
