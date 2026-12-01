@@ -12,6 +12,7 @@ mod list;
 mod log;
 mod preview;
 mod scene_ui;
+mod wireframe;
 mod worker;
 
 use eframe::egui;

@@ -1,8 +1,9 @@
 //! Preview pane: decoding (on the worker thread) and per-type viewers.
 
 use crate::audio::AudioPlayer;
+use crate::wireframe::Wireframe;
 use eframe::egui::{self, Color32, ColorImage, Rect, TextureHandle, TextureOptions};
-use egui_model_viewer::ModelViewer;
+use egui_model_viewer::{load_glb_bytes, ModelViewer};
 use serde_json::Value;
 use unity_explorer_core::export::{
     audio::{extract_audio, ExtractedAudio},
@@ -56,6 +57,20 @@ pub struct Preview {
     pub entry: ObjectEntry,
     pub content: Result<PreviewContent, String>,
     pub json: Result<Value, String>,
+    /// Wireframe edges of the 3D model (meshes and scenes only), prepared on
+    /// the worker thread.
+    pub model: Option<Wireframe>,
+}
+
+/// Build the wireframe overlay from a preview GLB. The GLB is parsed with the
+/// viewer's own loader so positions match what it renders.
+fn prepare_model(content: &Result<PreviewContent, String>) -> Option<Wireframe> {
+    let glb = match content {
+        Ok(PreviewContent::Mesh { glb, .. }) | Ok(PreviewContent::Scene { glb, .. }) => glb,
+        _ => return None,
+    };
+    let mesh = load_glb_bytes(glb).ok()?;
+    Some(Wireframe::from_mesh(&mesh))
 }
 
 /// Runs on a worker thread.
@@ -65,6 +80,7 @@ pub fn build_preview(catalog: &Catalog, entry: ObjectEntry) -> Preview {
             entry,
             content: Err("object refers to an unknown file".into()),
             json: Err("object refers to an unknown file".into()),
+            model: None,
         };
     };
     let id = entry.path_id;
@@ -111,10 +127,12 @@ pub fn build_preview(catalog: &Catalog, entry: ObjectEntry) -> Preview {
         _ => Ok(PreviewContent::None),
     };
     let json = object_json_preview(file, id).map_err(|e| e.to_string());
+    let model = prepare_model(&content);
     Preview {
         entry,
         content,
         json,
+        model,
     }
 }
 
@@ -145,10 +163,12 @@ pub fn build_scene_preview(
         .get(entry.file_index)
         .ok_or_else(|| "unknown file".to_owned())
         .and_then(|f| object_json_preview(f, entry.path_id).map_err(|e| e.to_string()));
+    let model = prepare_model(&content);
     Preview {
         entry,
         content,
         json,
+        model,
     }
 }
 
@@ -276,6 +296,8 @@ pub struct PreviewPane {
     texture: Option<TextureView>,
     audio: AudioPlayer,
     pub mesh_loaded: bool,
+    /// Wireframe overlay on the 3D preview (toggled by right-click).
+    wireframe: bool,
 }
 
 impl Default for PreviewPane {
@@ -287,7 +309,49 @@ impl Default for PreviewPane {
             texture: None,
             audio: AudioPlayer::default(),
             mesh_loaded: false,
+            wireframe: false,
         }
+    }
+}
+
+/// Show the 3D viewer, toggle the wireframe on right-click, and draw it.
+fn model_view(
+    ui: &mut egui::Ui,
+    viewer: &mut ModelViewer,
+    wire: Option<&Wireframe>,
+    wireframe: &mut bool,
+) {
+    ui.horizontal_wrapped(|ui| {
+        if let Some(w) = wire {
+            ui.toggle_value(wireframe, "Wireframe")
+                .on_hover_text(format!("{} edges · or right-click the view", w.edge_count()));
+        }
+        ui.add(
+            egui::Label::new(
+                "Left-drag: orbit · Right/middle-drag: pan · Scroll: zoom · Double-click: reset · Right-click: wireframe",
+            )
+            .wrap(),
+        );
+    });
+    if let (true, Some(w)) = (*wireframe, wire) {
+        if w.truncated {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                format!(
+                    "Wireframe shows the first {} edges only.",
+                    crate::wireframe::MAX_EDGES
+                ),
+            );
+        }
+    }
+    let response = viewer.show(ui).response;
+    if response.secondary_clicked() {
+        *wireframe = !*wireframe;
+    }
+    if let (true, Some(w)) = (*wireframe, wire) {
+        let mvp = viewer.camera().view_projection_matrix();
+        let painter = ui.painter_at(response.rect);
+        w.paint(&painter, response.rect, mvp, ui.visuals().dark_mode);
     }
 }
 
@@ -408,7 +472,6 @@ impl PreviewPane {
                         yes_no(*has_normals),
                         yes_no(*has_uvs)
                     ));
-                    ui.label("Left-drag: orbit · Right/middle-drag: pan · Scroll: zoom · Double-click: reset");
                     if !viewer.has_renderer() {
                         ui.colored_label(
                             ui.visuals().warn_fg_color,
@@ -418,7 +481,7 @@ impl PreviewPane {
                     if let Some(err) = viewer.last_error() {
                         ui.colored_label(ui.visuals().error_fg_color, err.to_string());
                     }
-                    viewer.show(ui);
+                    model_view(ui, viewer, preview.model.as_ref(), &mut self.wireframe);
                 }
                 Ok(PreviewContent::Scene {
                     stats, textured, ..
@@ -445,7 +508,7 @@ impl PreviewPane {
                     if let Some(err) = viewer.last_error() {
                         ui.colored_label(ui.visuals().error_fg_color, err.to_string());
                     }
-                    viewer.show(ui);
+                    model_view(ui, viewer, preview.model.as_ref(), &mut self.wireframe);
                 }
                 Ok(PreviewContent::Audio(audio)) => {
                     ui.label(format!(

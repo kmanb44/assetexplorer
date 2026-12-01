@@ -122,4 +122,4 @@ Progress is tracked here. Check a box only when the work is done **and**
 > Verified by driving the release build on Outer Wilds: 81 classes listed
 > for Unity 2019.4.39f1, Mesh layout matches AssetStudio's, log and About
 > windows open from the menus. Reading class structures for the whole game
-> takes several seconds (runs in the background with progress).
+> takes several seconds (runs in the background with progress).- [x] Mesh/scene preview wireframe: right-click the 3D view (or the Wireframe toggle) to overlay unique triangle edges, projected with the viewer's camera (capped at 300k edges).
