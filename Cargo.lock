@@ -4217,6 +4217,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
+ "serde_json",
  "unity-explorer-core",
 ]
 
@@ -4225,6 +4226,7 @@ name = "unity-explorer-core"
 version = "0.1.0"
 dependencies = [
  "fsbex",
+ "png",
  "rabex",
  "rayon",
  "serde",

@@ -2,6 +2,25 @@
 //!
 //! UI-agnostic: parsing, decoding and export logic only. Must never depend on
 //! `egui` / `eframe`.
+//!
+//! Typical flow:
+//! 1. [`Catalog::open`] scans a directory (see [`scan`]) and loads every
+//!    serialized file / bundle in parallel.
+//! 2. [`Catalog::objects`] lists object metadata ([`ObjectEntry`]).
+//! 3. [`export::export_entries`] / [`export::export_object`] write PNG, OGG/WAV
+//!    and GLB files.
+
+mod asset_file;
+mod error;
+pub mod export;
+mod guard;
+mod inspect;
+pub mod scan;
+
+pub use asset_file::{class_name, load, AssetFile};
+pub use error::{Error, Result};
+pub use inspect::{class_counts, Catalog, LoadFailure, ObjectEntry, ObjectFilter};
+pub use scan::{classify, scan, FileKind, ScannedFile};
 
 /// Crate version, exposed so frontends can display it.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
