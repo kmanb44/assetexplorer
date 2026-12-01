@@ -3,6 +3,7 @@ name = "unity-explorer-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
 
 [lib]
 name = "unity_explorer_core"

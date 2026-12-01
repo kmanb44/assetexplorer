@@ -407,6 +407,16 @@ fn evenly_spaced<T>(items: Vec<T>, n: usize) -> Vec<T> {
         .collect()
 }
 
+fn truncate(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        s.to_owned()
+    } else {
+        let mut t: String = s.chars().take(max.saturating_sub(1)).collect();
+        t.push('…');
+        t
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::evenly_spaced;
@@ -416,15 +426,5 @@ mod tests {
         assert_eq!(evenly_spaced((0..10).collect(), 3), vec![0, 4, 9]);
         assert_eq!(evenly_spaced((0..10).collect(), 1), vec![0]);
         assert!(evenly_spaced((0..10).collect::<Vec<i32>>(), 0).is_empty());
-    }
-}
-
-fn truncate(s: &str, max: usize) -> String {
-    if s.chars().count() <= max {
-        s.to_owned()
-    } else {
-        let mut t: String = s.chars().take(max.saturating_sub(1)).collect();
-        t.push('…');
-        t
     }
 }

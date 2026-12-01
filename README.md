@@ -46,7 +46,7 @@ Linux x64, and macOS on both Apple Silicon and Intel. Each one contains
 Requires a recent stable Rust toolchain (1.92 or newer).
 
 ```sh
-git clone <this repository>
+git clone https://github.com/kmanb44/unity-explorer
 cd unity-explorer
 cargo build --release
 # target/release/unity-explorer      (CLI)
@@ -184,4 +184,6 @@ in [`ROADMAP.md`](ROADMAP.md); project conventions are in
 
 ## License
 
-Licensed under either of MIT or Apache-2.0, at your option.
+Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE),
+at your option. Bundled third-party data is listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
