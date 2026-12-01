@@ -3,6 +3,7 @@
 pub mod audio;
 mod common;
 pub mod dump;
+pub mod fsb5;
 pub mod gltf;
 pub mod mesh;
 pub mod sprite;

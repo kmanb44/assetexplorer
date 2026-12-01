@@ -1,10 +1,10 @@
 //! `AudioClip` → FSB5 bank (from `.resource`) → `.ogg` / `.wav`.
 
 use super::common::{FlexI64, FlexU64};
+use super::fsb5::{ima_to_wav, pcm_to_wav, vorbis_to_ogg, Bank, Codec};
 use crate::asset_file::AssetFile;
 use crate::error::{Error, Result};
 use crate::guard::contain;
-use fsbex::{AudioFormat, Bank};
 use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
@@ -95,44 +95,28 @@ pub fn decode_fsb5(data: &[u8], subsound: usize) -> Result<(AudioContainer, u32,
         ));
     }
     contain("FSB5 decoder", || {
-        let bank = Bank::new(data).map_err(|e| Error::parse("FSB5 bank", e))?;
-        let format = bank.format();
-        let container = match format {
-            AudioFormat::Vorbis => AudioContainer::Ogg,
-            AudioFormat::Pcm8
-            | AudioFormat::Pcm16
-            | AudioFormat::Pcm24
-            | AudioFormat::Pcm32
-            | AudioFormat::PcmFloat => AudioContainer::Wav,
+        let bank = Bank::parse(data)?;
+        let stream = bank
+            .streams
+            .get(subsound)
+            .or_else(|| bank.streams.first())
+            .ok_or_else(|| Error::malformed("FSB5 bank has no streams"))?;
+        let (container, bytes) = match bank.codec {
+            Codec::Vorbis => (AudioContainer::Ogg, vorbis_to_ogg(stream)?),
+            Codec::ImaAdpcm => (AudioContainer::Wav, ima_to_wav(stream)?),
+            Codec::Pcm8 | Codec::Pcm16 | Codec::Pcm24 | Codec::Pcm32 | Codec::PcmFloat => (
+                AudioContainer::Wav,
+                pcm_to_wav(bank.codec, bank.flags, stream)?,
+            ),
             other => {
-                return Err(Error::Unsupported(format!("FSB5 audio format {other}")));
+                return Err(Error::Unsupported(format!(
+                    "FSB5 audio format {}",
+                    other.name()
+                )));
             }
         };
-        let count = usize::try_from(bank.num_streams().get()).unwrap_or(usize::MAX);
-        let index = if subsound < count { subsound } else { 0 };
-        let stream = bank
-            .into_iter()
-            .nth(index)
-            .ok_or_else(|| Error::malformed(format!("FSB5 stream {index} is truncated")))?;
-        let sample_rate = stream.sample_rate().get();
-        let channels = stream.channels().get();
-        let bytes = stream.write(Vec::new()).map_err(|e| Error::Encode {
-            format: container.extension(),
-            detail: error_chain(&e),
-        })?;
-        Ok((container, sample_rate, channels, bytes))
+        Ok((container, stream.sample_rate, stream.channels, bytes))
     })
-}
-
-fn error_chain(e: &dyn std::error::Error) -> String {
-    let mut msg = e.to_string();
-    let mut source = e.source();
-    while let Some(s) = source {
-        msg.push_str(": ");
-        msg.push_str(&s.to_string());
-        source = s.source();
-    }
-    msg
 }
 
 #[cfg(test)]

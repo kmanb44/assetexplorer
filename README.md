@@ -147,7 +147,7 @@ crates/
 | Unity versions | 5.x to 6000.x serialized files (format 9+). Type trees come from the file, the embedded database or a `.tpk`. |
 | Containers | Serialized files, UnityFS bundles (LZ4/LZ4HC/LZMA), `.split*` files, `.resS` and `.resource` streams. Not supported: legacy UnityWeb/UnityRaw bundles. |
 | Texture formats | Alpha8, ARGB4444, RGB24, RGBA32, ARGB32, RGB565, R16, RGBA4444, BGRA32, RHalf/RGHalf/RGBAHalf, RFloat/RGFloat/RGBAFloat, RG16, R8, DXT1/3/5, BC4–BC7, DXT1/DXT5 Crunched, ETC/ETC2/EAC (incl. Crunched), ASTC 4×4–12×12, PVRTC 2/4 bpp, ATC |
-| Audio | FSB5 Vorbis to OGG; FSB5 PCM8/16/24/32/Float to WAV |
+| Audio | FSB5 Vorbis to OGG (lossless: original packets rewrapped, no re-encode); FSB5 PCM8/16/24/32/Float and IMA ADPCM to WAV |
 | Meshes | Vertex streams (all 2017+/2019+ vertex formats), 16/32-bit indices, triangle/strip/quad topologies, compressed meshes |
 
 ### Known limitations

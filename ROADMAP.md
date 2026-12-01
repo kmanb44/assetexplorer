@@ -102,3 +102,13 @@ Progress is tracked here. Check a box only when the work is done **and**
 > Phase 5 notes: the workflows have not run yet, because the repository has no
 > GitHub remote. Their YAML was only checked locally for structure, not with a
 > parser or actionlint. The README's demo GIF is a placeholder.
+
+## Real-game hardening (post Phase 5)
+
+- [x] Scanner sniffs extensionless / `.unity3d` / `.ab` UnityFS bundles (Outer Wilds: 15 → 183 files).
+- [x] CLI `export --limit N` for spot checks; buffered `inspect` output.
+- [x] Own FSB5 parser replaces `fsbex`: lossless Vorbis → Ogg rewrap (no re-encode), IMA ADPCM → WAV, tolerant of tail padding and unknown chunks.
+
+> Verified on Among Us, Lethal Company and Outer Wilds: 3,099 clips exported
+> with 0 failures, and all decode cleanly in ffmpeg. Outer Wilds 25-clip
+> sample: 112.7 s → 5.0 s.

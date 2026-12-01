@@ -9,7 +9,7 @@ name = "unity_explorer_core"
 path = "src/lib.rs"
 
 [dependencies]
-fsbex = "0.3.0"
+lewton = { version = "0.10.2", default-features = false }
 png = "0.18"
 rabex = { version = "0.3.3", features = ["tpk-compression-brotli"] }
 rayon = "1.12.0"
