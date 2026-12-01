@@ -1,0 +1,57 @@
+name: Bug report
+description: Something crashed, failed to load, or exported wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please **don't attach game files** (copyright).
+        Naming the game and version is usually enough for us to reproduce.
+  - type: input
+    id: version
+    attributes:
+      label: AssetExplorer version
+      description: Shown in Help → About, or run `assetexplorer --version`.
+      placeholder: v0.1.1
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: frontend
+    attributes:
+      label: GUI or CLI?
+      options:
+        - GUI
+        - CLI
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and Unity version
+      description: The game name, and its Unity version if you know it (the Asset Classes tab groups classes by Unity version).
+      placeholder: "Some Game (Steam), Unity 2022.3.10f1"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / error output
+      description: In the GUI use View → Log → Copy. For the CLI, paste the terminal output.
+      render: text

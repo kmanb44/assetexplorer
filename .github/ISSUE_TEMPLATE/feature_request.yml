@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a new format, export option or improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The task you're trying to do, and what's missing or awkward today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: Optional. If another tool (AssetStudio, AssetRipper…) already does this, say how.
+  - type: input
+    id: game
+    attributes:
+      label: Example game
+      description: Optional. A game where you'd use this.
