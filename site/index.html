@@ -4,103 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AssetExplorer – browse and extract Unity game assets</title>
-<meta name="description" content="A fast, cross-platform Rust tool for browsing and extracting textures, audio, meshes and scenes from Unity game builds. Desktop GUI and scriptable CLI.">
+<meta name="description" content="A fast, cross-platform Rust tool for browsing and extracting textures, audio, meshes and scenes from Unity game builds. ~6x faster indexing than AssetStudioMod. Desktop GUI and scriptable CLI.">
 <meta property="og:title" content="AssetExplorer">
-<meta property="og:description" content="Fast, safe Unity asset browser and extractor with a desktop GUI and a CLI.">
+<meta property="og:description" content="Unity asset browser and extractor in Rust: eframe/wgpu GUI, rayon indexing, one native binary.">
 <meta property="og:image" content="https://assetexplorer.kman.fyi/demo.gif">
 <meta property="og:url" content="https://assetexplorer.kman.fyi/">
 <style>
-:root{--bg:#0e1116;--fg:#e6edf3;--muted:#9aa4b2;--card:#161b22;--line:#262d38;--accent:#4f9cff;--accent-fg:#06101e}
-@media (prefers-color-scheme:light){:root{--bg:#fafbfc;--fg:#1b1f24;--muted:#58616c;--card:#fff;--line:#d8dee4;--accent:#1f6feb;--accent-fg:#fff}}
+:root{
+  --bg:#07090d;--bg2:#0d1117;--fg:#e8eef6;--muted:#93a0b2;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.09);
+  --a:#5ab0ff;--b:#a67bff;--ok:#3ddc84;--slow:#ff6b6b;--accent-fg:#06101e;--glow:.35;
+}
+@media (prefers-color-scheme:light){:root{
+  --bg:#f6f8fb;--bg2:#fff;--fg:#14181f;--muted:#566173;--card:rgba(20,30,50,.04);--line:rgba(20,30,50,.12);
+  --a:#1f6feb;--b:#7c4dff;--ok:#16a34a;--slow:#dc2626;--accent-fg:#fff;--glow:.18}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-a{color:var(--accent)}
-.wrap{max-width:1000px;margin:0 auto;padding:0 20px}
-nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0}
-nav b{font-size:1.1rem}
-nav a{margin-left:18px;text-decoration:none;color:var(--muted)}
-nav a:hover{color:var(--fg)}
-header.hero{text-align:center;padding:48px 0 32px}
-h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.1;margin:0 0 14px}
-.lead{color:var(--muted);font-size:1.15rem;max-width:640px;margin:0 auto 28px}
-.btn{display:inline-block;padding:11px 22px;border-radius:8px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);margin:4px}
-.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
-.demo{display:block;width:100%;border-radius:12px;border:1px solid var(--line);margin:36px 0}
-h2{font-size:1.6rem;margin:56px 0 18px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
-.card h3{margin:0 0 6px;font-size:1.05rem}
-.card p{margin:0;color:var(--muted);font-size:.95rem}
-pre{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;font-size:.88rem;line-height:1.5}
-code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
-.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
-.note{color:var(--muted);font-size:.92rem}
-footer{border-top:1px solid var(--line);margin-top:64px;padding:28px 0 40px;color:var(--muted);font-size:.88rem}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+a{color:var(--a)}
+code,pre,.mono{font-family:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.grad{background:linear-gradient(100deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* background glow + grid */
+body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
+  background:radial-gradient(900px 500px at 15% -10%,rgba(90,176,255,var(--glow)),transparent 60%),
+             radial-gradient(800px 500px at 90% 0%,rgba(166,123,255,var(--glow)),transparent 60%)}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
+  background-size:56px 56px;
+  -webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0%,#000 0,transparent 70%)}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:58px}
+nav b{font-size:1.05rem;letter-spacing:-.01em}
+nav .links a{margin-left:20px;text-decoration:none;color:var(--muted);font-size:.93rem;transition:color .15s}
+nav .links a:hover{color:var(--fg)}
+@media(max-width:620px){nav .links a:not(.gh){display:none}}
+
+/* hero */
+.hero{text-align:center;padding:84px 0 36px}
+.pill{display:inline-flex;gap:8px;align-items:center;padding:5px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted);font-size:.85rem}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+h1{font-size:clamp(2.3rem,7vw,4.4rem);line-height:1.04;letter-spacing:-.035em;margin:22px 0 18px}
+.lead{color:var(--muted);font-size:1.18rem;max-width:660px;margin:0 auto 32px}
+.btn{display:inline-block;padding:12px 24px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card);margin:5px;transition:transform .15s,border-color .15s}
+.btn:hover{transform:translateY(-2px);border-color:var(--a)}
+.btn.primary{background:linear-gradient(100deg,var(--a),var(--b));color:var(--accent-fg);border:0;box-shadow:0 8px 30px -8px var(--a)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
+.chips span{font-size:.8rem;padding:3px 11px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+
+.shot{position:relative;margin:44px 0 0;border-radius:16px;padding:1px;background:linear-gradient(135deg,var(--a),transparent 40%,var(--b))}
+.shot img{display:block;width:100%;border-radius:15px;background:var(--bg2)}
+
+/* sections */
+section{padding:34px 0}
+.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--a);font-weight:700}
+h2{font-size:clamp(1.6rem,4vw,2.3rem);letter-spacing:-.025em;line-height:1.15;margin:8px 0 14px}
+.sub{color:var(--muted);max-width:640px;margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--a) 60%,var(--line))}
+.card h3{margin:0 0 6px;font-size:1.02rem}
+.card p{margin:0;color:var(--muted);font-size:.94rem}
+.ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;margin-bottom:12px;font-size:1rem;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 28%,transparent),color-mix(in srgb,var(--b) 28%,transparent));border:1px solid var(--line)}
+
+/* benchmark */
+.bench{border:1px solid var(--line);border-radius:18px;padding:28px;background:var(--card)}
+.row{margin:18px 0}
+.row .lab{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:7px;color:var(--muted)}
+.row .lab b{color:var(--fg)}
+.track{height:34px;border-radius:9px;background:rgba(127,127,127,.12);overflow:hidden}
+.bar{height:100%;width:0;border-radius:9px;display:flex;align-items:center;justify-content:flex-end;padding-right:12px;font-weight:700;font-size:.9rem;color:#06101e;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
+.bar.fast{background:linear-gradient(90deg,var(--ok),#8cf0b8)}
+.bar.slow{background:linear-gradient(90deg,#ff8a8a,var(--slow))}
+.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
+.big .x{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.big span{color:var(--muted)}
+.fine{color:var(--muted);font-size:.84rem;margin:18px 0 0}
+
+/* architecture */
+.arch{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin:6px 0 4px}
+.arch .core{grid-column:1/-1}
+.node{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);font-size:.9rem}
+.node b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:.88rem;color:var(--a);margin-bottom:2px}
+.node.core{border-color:color-mix(in srgb,var(--b) 55%,var(--line))}
+.node.core b{color:var(--b)}
+.node span{color:var(--muted)}
+.link{grid-column:1/-1;text-align:center;color:var(--muted);font-size:.8rem;letter-spacing:.1em}
+@media(max-width:560px){.arch{grid-template-columns:1fr}}
+
+/* code */
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px;overflow-x:auto;font-size:.86rem;line-height:1.6;margin:0}
+pre .c{color:var(--muted)}pre .p{color:var(--ok)}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.note{color:var(--muted);font-size:.9rem}
+footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;color:var(--muted);font-size:.86rem}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.bar{transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="wrap">
-<nav>
-  <b>AssetExplorer</b>
-  <span><a href="#features">Features</a><a href="#download">Download</a><a href="#cli">CLI</a><a href="https://github.com/kmanb44/assetexplorer">GitHub</a></span>
-</nav>
+<nav><div class="wrap">
+  <b><span class="grad">Asset</span>Explorer</b>
+  <span class="links"><a href="#benchmark">Benchmark</a><a href="#hood">Under the hood</a><a href="#features">Features</a><a href="#download">Download</a><a class="gh" href="https://github.com/kmanb44/assetexplorer">GitHub</a></span>
+</div></nav>
 
+<div class="wrap">
 <header class="hero">
-  <h1>Crack open Unity builds.<br>Fast.</h1>
-  <p class="lead">Browse and extract textures, sprites, audio, meshes and whole scenes from Unity games. A desktop GUI and a scriptable CLI, written in Rust.</p>
+  <span class="pill"><i></i> Open source · GPL-3.0 · Windows, Linux, macOS</span>
+  <h1>Crack open Unity builds.<br><span class="grad">~6&times; faster.</span></h1>
+  <p class="lead">Browse and extract textures, sprites, audio, meshes and whole scenes from Unity games. One native Rust binary: a GPU-rendered desktop GUI and a scriptable CLI.</p>
   <a class="btn primary" href="https://github.com/kmanb44/assetexplorer/releases/latest">Download latest release</a>
   <a class="btn" href="https://github.com/kmanb44/assetexplorer">View on GitHub</a>
+  <div class="chips"><span>Rust</span><span>eframe / wgpu</span><span>rayon</span><span>no .NET</span><span>no Electron</span></div>
+  <div class="shot rv"><img src="demo.gif" alt="AssetExplorer indexing a game side by side with AssetStudioMod" loading="lazy"></div>
 </header>
 
-<img class="demo" src="demo.gif" alt="AssetExplorer vs AssetStudio indexing speed" loading="lazy">
-
-<section id="why">
-  <div class="grid">
-    <div class="card"><h3>Fast</h3><p>Files are indexed in parallel. Only metadata is read on open; payloads are decoded on demand. The list stays smooth with 100k+ rows.</p></div>
-    <div class="card"><h3>Safe on hostile input</h3><p>Game files are untrusted. Bad offsets, sizes or counts produce errors, never crashes.</p></div>
-    <div class="card"><h3>Batteries included</h3><p>GPU texture formats, FSB5 audio, compressed meshes, split files, AssetBundles and external type-tree databases.</p></div>
+<section id="benchmark" class="rv">
+  <div class="eyebrow">Benchmark</div>
+  <h2>Indexing a 10 GB game, side by side</h2>
+  <p class="sub">Same PC, same game, same task: index the whole build until the asset list is ready.</p>
+  <div class="bench">
+    <div class="big"><div class="x grad">5.9&times;</div><span>faster than AssetStudioMod</span></div>
+    <div class="row"><div class="lab"><b>AssetExplorer (Rust)</b><span class="mono">4.9 s</span></div>
+      <div class="track"><div class="bar fast" data-w="17">4.9 s</div></div></div>
+    <div class="row"><div class="lab"><b>AssetStudioMod (C#)</b><span class="mono">28.8 s</span></div>
+      <div class="track"><div class="bar slow" data-w="100">28.8 s</div></div></div>
+    <p class="fine">Test build: Outer Wilds, 10.28&nbsp;GB. Times are from the demo video above (timer shown as seconds:frames at 30&nbsp;fps). Your results will vary with hardware, disk and game.</p>
   </div>
 </section>
 
-<section id="features">
+<section id="hood" class="rv">
+  <div class="eyebrow">Under the hood</div>
+  <h2>Built like a Rust project should be</h2>
+  <p class="sub">A small workspace with one rule: all the real logic lives in a UI-free core, and the frontends stay thin.</p>
+  <div class="arch">
+    <div class="node core core"><b>assetexplorer-core</b><span>Parsing, decoding and export. Synchronous API, <code>rayon</code> for data-parallel work, typed errors. No UI dependencies, ever.</span></div>
+    <div class="link">&uarr; both depend on core, never the reverse &uarr;</div>
+    <div class="node"><b>assetexplorer-gui</b><span>eframe/egui rendered through <code>wgpu</code>. Virtualized asset table, 3D orbit viewer, audio playback.</span></div>
+    <div class="node"><b>assetexplorer (cli)</b><span><code>clap</code> frontend for scripting: inspect, export and scene commands, with JSON output.</span></div>
+  </div>
+  <div class="grid" style="margin-top:14px">
+    <div class="card"><div class="ico">&#9889;</div><h3>Parallel and lazy</h3><p><code>walkdir</code> + <code>rayon</code> index files in parallel. Opening reads only metadata; textures, audio and meshes are decoded on demand, and bundle resources are decompressed on first use.</p></div>
+    <div class="card"><div class="ico">&#128737;</div><h3>Hostile-input safe</h3><p>Game files are untrusted. No <code>unwrap</code> on file-derived offsets, checked arithmetic, capped allocations, and panics inside third-party decoders are contained. A bad file yields an <code>Err</code>, not a crash.</p></div>
+    <div class="card"><div class="ico">&#127912;</div><h3>A UI that never blocks</h3><p>Indexing, preview decoding, export and scene assembly run on background threads and report over <code>mpsc</code> channels. Stale previews are dropped by request token. 100k+ rows stay smooth.</p></div>
+    <div class="card"><div class="ico">&#128230;</div><h3>One binary, three platforms</h3><p>No runtime, no .NET, no web view. Prebuilt for Windows x64, Linux x64, and macOS on Apple Silicon and Intel.</p></div>
+  </div>
+</section>
+
+<section id="features" class="rv">
+  <div class="eyebrow">Features</div>
   <h2>What it extracts</h2>
   <div class="grid">
-    <div class="card"><h3>Textures</h3><p>Texture2D to PNG: raw formats, BC1–BC7, Crunch, ETC/ETC2/EAC, ASTC, PVRTC and ATC.</p></div>
+    <div class="card"><h3>Textures</h3><p>Texture2D to PNG: raw formats, BC1&ndash;BC7, Crunch, ETC/ETC2/EAC, ASTC, PVRTC and ATC.</p></div>
     <div class="card"><h3>Sprites</h3><p>Cropped from their texture or SpriteAtlas, with packing rotation undone.</p></div>
-    <div class="card"><h3>Audio</h3><p>AudioClip to OGG or WAV, extracted from FSB5 banks. Vorbis is rewrapped losslessly.</p></div>
+    <div class="card"><h3>Audio</h3><p>AudioClip to OGG or WAV from FSB5 banks. Vorbis is rewrapped losslessly, with no re-encode.</p></div>
     <div class="card"><h3>Meshes</h3><p>Mesh to binary glTF (.glb) with positions, normals, UVs and sub-meshes. Compressed meshes supported.</p></div>
     <div class="card"><h3>Scenes &amp; prefabs</h3><p>Resolves GameObject, Transform, Renderer, Material and Texture, then exports a scene or subtree as one .glb.</p></div>
     <div class="card"><h3>Everything else</h3><p>TextAssets, shaders, MonoBehaviours and any object as a JSON TypeTree dump.</p></div>
   </div>
-  <p class="note">Supports Unity 5.x through 6000.x serialized files, UnityFS bundles (LZ4/LZMA) and stripped builds via AssetRipper .tpk packages.</p>
+  <p class="note" style="margin-top:16px">Unity 5.x through 6000.x serialized files, UnityFS bundles (LZ4/LZMA), split files, and stripped builds via AssetRipper .tpk type-tree packages.</p>
 </section>
 
-<section id="download">
-  <h2>Download</h2>
+<section id="download" class="rv">
+  <div class="eyebrow">Download</div>
+  <h2>Grab a build</h2>
   <div class="dl">
     <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">Windows x64</a>
     <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">Linux x64</a>
     <a class="btn" href="https://github.com/kmanb44/assetexplorer/releases/latest">macOS (Apple Silicon &amp; Intel)</a>
   </div>
-  <p class="note">Each archive contains <code>assetexplorer</code> (CLI) and <code>assetexplorer-gui</code>. Binaries aren't code-signed yet: on Windows choose <b>More info → Run anyway</b>; on macOS right-click and choose <b>Open</b>.</p>
+  <p class="note">Each archive contains <code>assetexplorer</code> (CLI) and <code>assetexplorer-gui</code>. Binaries aren't code-signed yet: on Windows choose <b>More info &rarr; Run anyway</b>; on macOS right-click and choose <b>Open</b>.</p>
 </section>
 
-<section id="cli">
-  <h2>Scriptable CLI</h2>
-<pre><code># Summary counts plus an object table
-assetexplorer inspect "Game/Game_Data"
+<section id="cli" class="rv">
+  <div class="eyebrow">CLI</div>
+  <h2>Scriptable from the terminal</h2>
+<pre><code><span class="c"># Summary counts plus an object table</span>
+<span class="p">$</span> assetexplorer inspect "Game/Game_Data"
 
-# Export every texture to PNG
-assetexplorer export "Game/Game_Data" -o out/ --type Texture2D
+<span class="c"># Export every texture to PNG</span>
+<span class="p">$</span> assetexplorer export "Game/Game_Data" -o out/ --type Texture2D
 
-# Export a scene as a single .glb
-assetexplorer scene "Game/Game_Data" --file level0 -o level0.glb</code></pre>
+<span class="c"># Export a scene as a single .glb</span>
+<span class="p">$</span> assetexplorer scene "Game/Game_Data" --file level0 -o level0.glb</code></pre>
 </section>
 
 <footer>
-  <p>Licensed under GPL-3.0-or-later. <a href="https://github.com/kmanb44/assetexplorer">Source</a> · <a href="https://github.com/kmanb44/assetexplorer/issues">Report a bug</a></p>
-  <p>AssetExplorer is an independent project, not affiliated with, sponsored or endorsed by Unity Technologies. "Unity" is a trademark of Unity Technologies and is used only to describe compatibility.</p>
+  <p>Licensed under GPL-3.0-or-later. <a href="https://github.com/kmanb44/assetexplorer">Source</a> &middot; <a href="https://github.com/kmanb44/assetexplorer/issues">Report a bug</a></p>
+  <p>AssetExplorer is an independent project, not affiliated with, sponsored or endorsed by Unity Technologies. "Unity" is a trademark of Unity Technologies and is used only to describe compatibility. AssetStudioMod is a third-party project and is named only for comparison.</p>
 </footer>
 </div>
+
+<script>
+(function(){
+  var els=document.querySelectorAll('.rv'),bars=document.querySelectorAll('.bar');
+  function setBars(){bars.forEach(function(b){b.style.width=b.dataset.w+'%'})}
+  if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in')});setBars();return}
+  var io=new IntersectionObserver(function(es){es.forEach(function(e){
+    if(e.isIntersecting){e.target.classList.add('in');if(e.target.id==='benchmark')setBars();io.unobserve(e.target)}})},{threshold:.15});
+  els.forEach(function(e){io.observe(e)});
+})();
+</script>
 </body>
 </html>
