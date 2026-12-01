@@ -342,7 +342,7 @@ dependencies = [
 
 [[package]]
 name = "assetexplorer-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "assetexplorer-core",
@@ -352,7 +352,7 @@ dependencies = [
 
 [[package]]
 name = "assetexplorer-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lewton",
  "png",
@@ -367,7 +367,7 @@ dependencies = [
 
 [[package]]
 name = "assetexplorer-gui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "assetexplorer-core",
  "eframe",
