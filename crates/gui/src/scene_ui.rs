@@ -1,10 +1,10 @@
 //! Scene Hierarchy tab: pick a file, browse its GameObject tree, preview and
 //! export subtrees as GLB.
 
+use assetexplorer_core::scene::SceneGraph;
 use eframe::egui::{self, collapsing_header::CollapsingState};
 use std::collections::HashSet;
 use std::sync::Arc;
-use unity_explorer_core::scene::SceneGraph;
 
 /// Deepest tree level rendered (guards against malformed cycles).
 const MAX_UI_DEPTH: usize = 256;

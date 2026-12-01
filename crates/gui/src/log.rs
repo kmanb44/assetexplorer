@@ -129,7 +129,7 @@ impl Log {
                     if ui.button("Save…").clicked() {
                         if let Some(path) = rfd::FileDialog::new()
                             .add_filter("Text", &["txt", "log"])
-                            .set_file_name("unity-explorer.log")
+                            .set_file_name("assetexplorer.log")
                             .save_file()
                         {
                             let result = self.save(&path);

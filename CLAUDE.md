@@ -1,4 +1,4 @@
-# Unity Asset Explorer & Ripper
+# AssetExplorer
 
 Cross-platform Rust tool for browsing and extracting assets from Unity game
 builds (serialized files, AssetBundles, textures, audio, meshes).
@@ -10,9 +10,9 @@ check off tasks there as they are completed and verified.
 
 | Crate | Package | Kind | Role |
 |-------|---------|------|------|
-| `crates/core` | `unity-explorer-core` (lib `unity_explorer_core`) | lib | Parsing, decoding, export. All real logic lives here. |
-| `crates/cli`  | `unity-explorer-cli` (bin `unity-explorer`) | bin | `clap` frontend over `core`. |
-| `crates/gui`  | `unity-explorer-gui` | bin | `eframe`/`egui` frontend over `core`. |
+| `crates/core` | `assetexplorer-core` (lib `assetexplorer_core`) | lib | Parsing, decoding, export. All real logic lives here. |
+| `crates/cli`  | `assetexplorer-cli` (bin `assetexplorer`) | bin | `clap` frontend over `core`. |
+| `crates/gui`  | `assetexplorer-gui` | bin | `eframe`/`egui` frontend over `core`. |
 
 The package is not named plain `core`, because that would shadow Rust's
 built-in `core` crate.

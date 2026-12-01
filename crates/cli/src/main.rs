@@ -1,21 +1,21 @@
-//! `unity-explorer` command-line frontend.
+//! `assetexplorer` command-line frontend.
 
 use anyhow::{bail, Context, Result};
+use assetexplorer_core::export::{export_entries_with, ExportOptions};
+use assetexplorer_core::scene::{
+    export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
+};
+use assetexplorer_core::{
+    class_counts, Catalog, LoadOptions, ObjectEntry, ObjectFilter, Progress, TypeTreeDatabase,
+};
 use clap::{Parser, Subcommand};
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
-use unity_explorer_core::export::{export_entries_with, ExportOptions};
-use unity_explorer_core::scene::{
-    export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
-};
-use unity_explorer_core::{
-    class_counts, Catalog, LoadOptions, ObjectEntry, ObjectFilter, Progress, TypeTreeDatabase,
-};
 
 #[derive(Parser)]
 #[command(
-    name = "unity-explorer",
+    name = "assetexplorer",
     version,
     about = "Browse and extract assets from Unity game builds"
 )]

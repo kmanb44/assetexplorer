@@ -3,9 +3,7 @@
 //! The fixture directory is git-ignored and filled by hand. Every test returns
 //! early (passing) with a message when it is empty.
 
-use rabex::files::bundlefile::{BundleFileBuilder, CompressionType};
-use std::path::{Path, PathBuf};
-use unity_explorer_core::export::{
+use assetexplorer_core::export::{
     audio::{extract_audio, AudioContainer},
     export_entries, export_object,
     gltf::write_glb,
@@ -14,7 +12,9 @@ use unity_explorer_core::export::{
     ExportKind, CLASS_AUDIOCLIP, CLASS_MESH, CLASS_MONOBEHAVIOUR, CLASS_SHADER, CLASS_SPRITE,
     CLASS_TEXTASSET, CLASS_TEXTURE2D,
 };
-use unity_explorer_core::{load, scan, Catalog, FileKind, ObjectEntry, ObjectFilter};
+use assetexplorer_core::{load, scan, Catalog, FileKind, ObjectEntry, ObjectFilter};
+use rabex::files::bundlefile::{BundleFileBuilder, CompressionType};
+use std::path::{Path, PathBuf};
 
 fn fixture_dir() -> Option<PathBuf> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sample_build");
@@ -426,8 +426,8 @@ fn bundle_round_trip() {
 
 #[test]
 fn cancellation_and_progress() {
-    use unity_explorer_core::export::export_entries_with;
-    use unity_explorer_core::{Error, Progress};
+    use assetexplorer_core::export::export_entries_with;
+    use assetexplorer_core::{Error, Progress};
     let Some(dir) = fixture_dir() else { return };
 
     let cancelled = Progress::new();
@@ -453,7 +453,7 @@ fn cancellation_and_progress() {
 
 #[test]
 fn json_dump_and_text_assets() {
-    use unity_explorer_core::export::dump::{
+    use assetexplorer_core::export::dump::{
         object_json, object_json_preview, read_text_asset, PREVIEW_ARRAY_LIMIT,
     };
     let Some((catalog, objects)) = catalog() else {
@@ -533,7 +533,7 @@ fn split_files_are_reassembled() {
 
 #[test]
 fn external_tpk_database() {
-    use unity_explorer_core::{LoadOptions, Progress, TypeTreeDatabase};
+    use assetexplorer_core::{LoadOptions, Progress, TypeTreeDatabase};
     let Some(dir) = fixture_dir() else { return };
     let tpk = std::fs::read_dir(&dir)
         .expect("read fixture dir")
@@ -561,7 +561,7 @@ fn external_tpk_database() {
 
 #[test]
 fn sprites_text_shaders_and_json_export() {
-    use unity_explorer_core::export::{encode_object, sprite::decode_sprite, ExportOptions};
+    use assetexplorer_core::export::{encode_object, sprite::decode_sprite, ExportOptions};
     let Some((catalog, objects)) = catalog() else {
         return;
     };
@@ -667,7 +667,7 @@ fn open_is_fast_and_lazy() {
 
 #[test]
 fn scene_hierarchy_and_assembled_glb() {
-    use unity_explorer_core::scene::{
+    use assetexplorer_core::scene::{
         export_scene_glb, files_with_game_objects, format_tree, scene_graph, SceneExportOptions,
     };
     let no_textures = SceneExportOptions {
@@ -789,8 +789,8 @@ fn class_structures_cover_every_class() {
     let Some((catalog, objects)) = catalog() else {
         return;
     };
-    let progress = unity_explorer_core::Progress::new();
-    let classes = unity_explorer_core::structure::class_structures(&catalog, &progress)
+    let progress = assetexplorer_core::Progress::new();
+    let classes = assetexplorer_core::structure::class_structures(&catalog, &progress)
         .expect("class structures");
     let total: usize = classes.iter().map(|c| c.object_count).sum();
     assert_eq!(total, objects.len());

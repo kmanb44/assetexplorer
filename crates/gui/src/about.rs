@@ -79,18 +79,18 @@ const CREDITS: &[(&str, &str, &str)] = &[
 impl About {
     pub fn window(&mut self, ctx: &egui::Context) {
         let mut open = self.open;
-        egui::Window::new("About Unity Asset Explorer")
+        egui::Window::new("About AssetExplorer")
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
             .default_size([520.0, 420.0])
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.heading("Unity Asset Explorer");
+                    ui.heading("AssetExplorer");
                     ui.label(
                         egui::RichText::new(format!(
                             "v{}  ·  {} {}",
-                            unity_explorer_core::VERSION,
+                            assetexplorer_core::VERSION,
                             std::env::consts::OS,
                             std::env::consts::ARCH
                         ))
@@ -144,7 +144,7 @@ fn info(ui: &mut egui::Ui) {
     ui.add_space(6.0);
     egui::Grid::new("about-info").num_columns(2).show(ui, |ui| {
         ui.label("Version");
-        ui.label(unity_explorer_core::VERSION);
+        ui.label(assetexplorer_core::VERSION);
         ui.end_row();
         ui.label("Unity versions");
         ui.label("5.x – 6000.x");

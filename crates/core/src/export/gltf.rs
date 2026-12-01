@@ -313,7 +313,7 @@ impl GltfBuilder {
         }
         self.align();
         let mut doc = json!({
-            "asset": { "version": "2.0", "generator": concat!("unity-explorer ", env!("CARGO_PKG_VERSION")) },
+            "asset": { "version": "2.0", "generator": concat!("assetexplorer ", env!("CARGO_PKG_VERSION")) },
             "scene": 0,
             "scenes": [{ "nodes": roots }],
             "nodes": self.nodes,

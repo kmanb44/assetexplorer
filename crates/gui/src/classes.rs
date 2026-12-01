@@ -2,10 +2,10 @@
 //! Unity version, with its type-tree field layout. Useful for modding and
 //! for writing tools that read these objects.
 
+use assetexplorer_core::structure::ClassStructure;
 use eframe::egui;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use unity_explorer_core::structure::ClassStructure;
 
 #[derive(Default)]
 pub struct ClassesState {

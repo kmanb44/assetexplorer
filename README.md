@@ -1,14 +1,18 @@
 <p align="center">
   <!-- TODO: replace with a demo GIF of the GUI (assets/demo.gif) -->
-  <img src="https://placehold.co/960x400/1b1b1b/cccccc?text=Unity+Asset+Explorer+demo+GIF" alt="Demo GIF placeholder" width="960">
+  <img src="https://placehold.co/960x400/1b1b1b/cccccc?text=AssetExplorer+demo+GIF" alt="Demo GIF placeholder" width="960">
 </p>
 
-# Unity Asset Explorer & Ripper
+# AssetExplorer
 
 A fast, cross-platform Rust tool for browsing and extracting assets from Unity
 game builds: textures, sprites, audio, meshes, whole scene hierarchies, text
 assets, shaders and any object's raw TypeTree data. It comes with a desktop
 GUI and a scriptable CLI.
+
+> AssetExplorer is an independent project. It is not affiliated with,
+> sponsored or endorsed by Unity Technologies; "Unity" is a trademark of
+> Unity Technologies and is used here only to describe compatibility.
 
 - **Fast**: files are indexed in parallel with `rayon`. Only metadata is read
   on open, and payloads are decoded on demand.
@@ -39,18 +43,18 @@ GUI and a scriptable CLI.
 Download an archive for your platform from the
 [Releases](../../releases) page. Archives are published for Windows x64,
 Linux x64, and macOS on both Apple Silicon and Intel. Each one contains
-`unity-explorer` (CLI) and `unity-explorer-gui`.
+`assetexplorer` (CLI) and `assetexplorer-gui`.
 
 ### From source
 
 Requires a recent stable Rust toolchain (1.92 or newer).
 
 ```sh
-git clone https://github.com/kmanb44/unity-explorer
-cd unity-explorer
+git clone https://github.com/kmanb44/assetexplorer
+cd assetexplorer
 cargo build --release
-# target/release/unity-explorer      (CLI)
-# target/release/unity-explorer-gui  (GUI)
+# target/release/assetexplorer      (CLI)
+# target/release/assetexplorer-gui  (GUI)
 ```
 
 On Linux, install the audio and windowing headers first:
@@ -64,29 +68,29 @@ sudo apt-get install libasound2-dev libudev-dev pkg-config \
 
 ```sh
 # Summary counts plus an object table
-unity-explorer inspect "Game/Game_Data"
+assetexplorer inspect "Game/Game_Data"
 
 # Filter by class (name or numeric ID) and by name; JSON output for scripting
-unity-explorer inspect "Game/Game_Data" --type Texture2D --name wall
-unity-explorer inspect "Game/Game_Data" -t 43 --json > meshes.json
+assetexplorer inspect "Game/Game_Data" --type Texture2D --name wall
+assetexplorer inspect "Game/Game_Data" -t 43 --json > meshes.json
 
 # Export everything that has an exporter (textures, sprites, audio, meshes,
 # text assets, shaders, MonoBehaviours)
-unity-explorer export "Game/Game_Data" -o out/
+assetexplorer export "Game/Game_Data" -o out/
 
 # Only audio, and also dump classes without a dedicated exporter as JSON
-unity-explorer export "Game/Game_Data" -o out/ --type AudioClip
-unity-explorer export "Game/Game_Data" -o out/ --json-all
+assetexplorer export "Game/Game_Data" -o out/ --type AudioClip
+assetexplorer export "Game/Game_Data" -o out/ --json-all
 
 # Scenes: list files with GameObjects, print a hierarchy, export as .glb
-unity-explorer scene "Game/Game_Data"
-unity-explorer scene "Game/Game_Data" --file level0
-unity-explorer scene "Game/Game_Data" --file level0 -o level0.glb
-unity-explorer scene "Game/Game_Data" --file level0 --root 72 -o shotgun.glb
-unity-explorer scene "Game/Game_Data" --file level0 -o quick.glb --no-textures
+assetexplorer scene "Game/Game_Data"
+assetexplorer scene "Game/Game_Data" --file level0
+assetexplorer scene "Game/Game_Data" --file level0 -o level0.glb
+assetexplorer scene "Game/Game_Data" --file level0 --root 72 -o shotgun.glb
+assetexplorer scene "Game/Game_Data" --file level0 -o quick.glb --no-textures
 
 # Stripped build of a Unity version the built-in database doesn't cover
-unity-explorer --tpk uncompressed.tpk inspect "Game/Game_Data"
+assetexplorer --tpk uncompressed.tpk inspect "Game/Game_Data"
 ```
 
 Exports go to `OUT/<source file>/<Class>/<name>_<PathID>.<ext>`.
@@ -94,8 +98,8 @@ Exports go to `OUT/<source file>/<Class>/<name>_<PathID>.<ext>`.
 ## GUI
 
 ```sh
-unity-explorer-gui                   # then File → Open Folder… or drag & drop
-unity-explorer-gui "Game/Game_Data"  # open at start-up
+assetexplorer-gui                   # then File → Open Folder… or drag & drop
+assetexplorer-gui "Game/Game_Data"  # open at start-up
 ```
 
 - **Asset list**: a virtualized table that stays smooth with 100k+ rows.
@@ -128,9 +132,9 @@ unity-explorer-gui "Game/Game_Data"  # open at start-up
 
 ```
 crates/
-  core/  unity-explorer-core  all parsing, decoding and export (no UI deps)
-  cli/   unity-explorer       clap frontend
-  gui/   unity-explorer-gui   eframe/egui frontend
+  core/  assetexplorer-core  all parsing, decoding and export (no UI deps)
+  cli/   assetexplorer       clap frontend
+  gui/   assetexplorer-gui   eframe/egui frontend
 ```
 
 - `core` has a synchronous API. Long operations (`Catalog::open_with`,

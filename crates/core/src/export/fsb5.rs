@@ -485,7 +485,7 @@ fn vorbis_ident(channels: u8, rate: u32) -> Vec<u8> {
 }
 
 fn vorbis_comment() -> Vec<u8> {
-    const VENDOR: &[u8] = b"unity-explorer";
+    const VENDOR: &[u8] = b"assetexplorer";
     let mut p = Vec::new();
     p.push(3);
     p.extend_from_slice(b"vorbis");

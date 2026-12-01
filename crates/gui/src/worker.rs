@@ -6,16 +6,16 @@
 //! the Cancel button.
 
 use crate::preview::{build_preview, build_scene_preview, Preview};
+use assetexplorer_core::export::{export_entries_with, ExportOptions, ExportReport};
+use assetexplorer_core::scene::{
+    export_scene_glb, scene_graph_with, SceneExportOptions, SceneExportStats, SceneGraph,
+};
+use assetexplorer_core::structure::{class_structures, ClassStructure};
+use assetexplorer_core::{Catalog, Error, LoadOptions, ObjectEntry, Progress};
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
-use unity_explorer_core::export::{export_entries_with, ExportOptions, ExportReport};
-use unity_explorer_core::scene::{
-    export_scene_glb, scene_graph_with, SceneExportOptions, SceneExportStats, SceneGraph,
-};
-use unity_explorer_core::structure::{class_structures, ClassStructure};
-use unity_explorer_core::{Catalog, Error, LoadOptions, ObjectEntry, Progress};
 
 /// A finished job.
 pub enum Message {
@@ -147,7 +147,7 @@ impl Worker {
             let report = match std::fs::create_dir_all(&out_dir) {
                 Ok(()) => export_entries_with(&catalog, &entries, &out_dir, &options, progress),
                 Err(e) => ExportReport {
-                    failed: vec![unity_explorer_core::export::ExportFailure {
+                    failed: vec![assetexplorer_core::export::ExportFailure {
                         source: out_dir.display().to_string(),
                         path_id: 0,
                         class_name: String::new(),

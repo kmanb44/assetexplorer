@@ -341,6 +341,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "assetexplorer-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "assetexplorer-core",
+ "clap",
+ "serde_json",
+]
+
+[[package]]
+name = "assetexplorer-core"
+version = "0.1.0"
+dependencies = [
+ "lewton",
+ "png",
+ "rabex",
+ "rayon",
+ "serde",
+ "serde_json",
+ "texture2ddecoder",
+ "thiserror 2.0.21",
+ "walkdir",
+]
+
+[[package]]
+name = "assetexplorer-gui"
+version = "0.1.0"
+dependencies = [
+ "assetexplorer-core",
+ "eframe",
+ "egui_extras",
+ "egui_model_viewer",
+ "regex",
+ "rfd",
+ "rodio",
+ "serde_json",
+]
+
+[[package]]
 name = "async-broadcast"
 version = "0.7.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4234,45 +4273,6 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
-
-[[package]]
-name = "unity-explorer-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "serde_json",
- "unity-explorer-core",
-]
-
-[[package]]
-name = "unity-explorer-core"
-version = "0.1.0"
-dependencies = [
- "lewton",
- "png",
- "rabex",
- "rayon",
- "serde",
- "serde_json",
- "texture2ddecoder",
- "thiserror 2.0.21",
- "walkdir",
-]
-
-[[package]]
-name = "unity-explorer-gui"
-version = "0.1.0"
-dependencies = [
- "eframe",
- "egui_extras",
- "egui_model_viewer",
- "regex",
- "rfd",
- "rodio",
- "serde_json",
- "unity-explorer-core",
-]
 
 [[package]]
 name = "url"

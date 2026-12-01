@@ -1,6 +1,6 @@
-//! `unity-explorer-gui`: desktop frontend over `unity-explorer-core`.
+//! `assetexplorer-gui`: desktop frontend over `assetexplorer-core`.
 //!
-//! Usage: `unity-explorer-gui [PATH]` (optionally opens PATH at start).
+//! Usage: `assetexplorer-gui [PATH]` (optionally opens PATH at start).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -24,15 +24,12 @@ fn main() -> eframe::Result {
             .with_inner_size([1400.0, 860.0])
             .with_min_inner_size([800.0, 500.0])
             .with_drag_and_drop(true)
-            .with_title(format!(
-                "Unity Asset Explorer {}",
-                unity_explorer_core::VERSION
-            )),
+            .with_title(format!("AssetExplorer {}", assetexplorer_core::VERSION)),
         renderer: eframe::Renderer::Wgpu,
         ..Default::default()
     };
     eframe::run_native(
-        "Unity Asset Explorer",
+        "AssetExplorer",
         options,
         Box::new(move |cc| Ok(Box::new(app::App::new(cc, open)))),
     )

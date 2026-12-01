@@ -55,16 +55,16 @@ jobs:
       - name: Build
         run: >
           cargo build --release --locked --target ${{ matrix.target }}
-          -p unity-explorer-cli -p unity-explorer-gui
+          -p assetexplorer-cli -p assetexplorer-gui
 
       - name: Package (tar.gz)
         if: matrix.archive == 'tar.gz'
         shell: bash
         run: |
-          name="unity-explorer-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          name="assetexplorer-${GITHUB_REF_NAME}-${{ matrix.target }}"
           mkdir -p "dist/$name"
-          cp target/${{ matrix.target }}/release/unity-explorer "dist/$name/"
-          cp target/${{ matrix.target }}/release/unity-explorer-gui "dist/$name/"
+          cp target/${{ matrix.target }}/release/assetexplorer "dist/$name/"
+          cp target/${{ matrix.target }}/release/assetexplorer-gui "dist/$name/"
           cp README.md "dist/$name/"
           tar -C dist -czf "dist/$name.tar.gz" "$name"
           echo "ASSET=dist/$name.tar.gz" >> "$GITHUB_ENV"
@@ -73,10 +73,10 @@ jobs:
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $name = "unity-explorer-$env:GITHUB_REF_NAME-${{ matrix.target }}"
+          $name = "assetexplorer-$env:GITHUB_REF_NAME-${{ matrix.target }}"
           New-Item -ItemType Directory -Force "dist/$name" | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/unity-explorer.exe" "dist/$name/"
-          Copy-Item "target/${{ matrix.target }}/release/unity-explorer-gui.exe" "dist/$name/"
+          Copy-Item "target/${{ matrix.target }}/release/assetexplorer.exe" "dist/$name/"
+          Copy-Item "target/${{ matrix.target }}/release/assetexplorer-gui.exe" "dist/$name/"
           Copy-Item README.md "dist/$name/"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
           "ASSET=dist/$name.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8

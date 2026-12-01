@@ -7,6 +7,11 @@ use crate::log::{Level, Log};
 use crate::preview::PreviewPane;
 use crate::scene_ui::{SceneAction, SceneState};
 use crate::worker::{Message, Worker};
+use assetexplorer_core::export::{ExportFailure, ExportKind, ExportOptions};
+use assetexplorer_core::scene::files_with_game_objects;
+use assetexplorer_core::{
+    class_counts, Catalog, LoadFailure, LoadOptions, ObjectEntry, TypeTreeDatabase,
+};
 use eframe::egui::{self, Align, Layout, Sense};
 use egui_extras::{Column, TableBuilder};
 use egui_model_viewer::ModelViewer;
@@ -14,11 +19,6 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use unity_explorer_core::export::{ExportFailure, ExportKind, ExportOptions};
-use unity_explorer_core::scene::files_with_game_objects;
-use unity_explorer_core::{
-    class_counts, Catalog, LoadFailure, LoadOptions, ObjectEntry, TypeTreeDatabase,
-};
 
 const ROW_HEIGHT: f32 = 20.0;
 
@@ -170,8 +170,8 @@ impl App {
             export_classes_pending: false,
         };
         app.log.info(format!(
-            "Unity Asset Explorer {} started ({} {})",
-            unity_explorer_core::VERSION,
+            "AssetExplorer {} started ({} {})",
+            assetexplorer_core::VERSION,
             std::env::consts::OS,
             std::env::consts::ARCH
         ));
@@ -645,7 +645,7 @@ impl App {
                     ui.close();
                     if let Some(path) = rfd::FileDialog::new()
                         .add_filter("Text", &["txt", "log"])
-                        .set_file_name("unity-explorer.log")
+                        .set_file_name("assetexplorer.log")
                         .save_file()
                     {
                         match self.log.save(&path) {

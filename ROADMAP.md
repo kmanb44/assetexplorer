@@ -1,4 +1,4 @@
-# Roadmap: Cross-Platform Rust Unity Asset Explorer
+# Roadmap: Cross-Platform Rust AssetExplorer
 
 Progress is tracked here. Check a box only when the work is done **and**
 `cargo test --workspace` and `cargo clippy --workspace -- -D warnings` pass.

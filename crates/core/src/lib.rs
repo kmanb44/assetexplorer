@@ -1,4 +1,4 @@
-//! Core library for the Unity Asset Explorer & Ripper.
+//! Core library for AssetExplorer, a Unity game asset explorer and ripper.
 //!
 //! UI-agnostic: parsing, decoding and export logic only. Must never depend on
 //! `egui` / `eframe`.

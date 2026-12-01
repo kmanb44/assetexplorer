@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// Errors produced by `unity-explorer-core`.
+/// Errors produced by `assetexplorer-core`.
 ///
 /// Game files are untrusted input: every malformed-data condition is reported
 /// through this type rather than by panicking.

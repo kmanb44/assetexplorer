@@ -3,9 +3,9 @@
 //! Pure logic (no egui) so it can be unit-tested; the view is recomputed only
 //! when inputs change.
 
+use assetexplorer_core::ObjectEntry;
 use regex::RegexBuilder;
 use std::collections::BTreeSet;
-use unity_explorer_core::ObjectEntry;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortColumn {

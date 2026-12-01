@@ -2,10 +2,7 @@
 
 use crate::audio::AudioPlayer;
 use crate::wireframe::Wireframe;
-use eframe::egui::{self, Color32, ColorImage, Rect, TextureHandle, TextureOptions};
-use egui_model_viewer::{load_glb_bytes, ModelViewer};
-use serde_json::Value;
-use unity_explorer_core::export::{
+use assetexplorer_core::export::{
     audio::{extract_audio, ExtractedAudio},
     dump::{object_json_preview, read_text_asset},
     gltf::write_glb,
@@ -14,10 +11,13 @@ use unity_explorer_core::export::{
     texture::{decode_texture, RgbaImage, TextureInfo},
     CLASS_AUDIOCLIP, CLASS_MESH, CLASS_SPRITE, CLASS_TEXTASSET, CLASS_TEXTURE2D,
 };
-use unity_explorer_core::scene::{
+use assetexplorer_core::scene::{
     export_scene_glb, SceneExportOptions, SceneExportStats, SceneGraph,
 };
-use unity_explorer_core::{Catalog, ObjectEntry};
+use assetexplorer_core::{Catalog, ObjectEntry};
+use eframe::egui::{self, Color32, ColorImage, Rect, TextureHandle, TextureOptions};
+use egui_model_viewer::{load_glb_bytes, ModelViewer};
+use serde_json::Value;
 
 /// Text larger than this is truncated in the viewer.
 const MAX_TEXT_CHARS: usize = 1_000_000;

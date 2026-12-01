@@ -1,12 +1,12 @@
 [package]
-name = "unity-explorer-core"
+name = "assetexplorer-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [lib]
-name = "unity_explorer_core"
+name = "assetexplorer_core"
 path = "src/lib.rs"
 
 [dependencies]
