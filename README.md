@@ -1,6 +1,5 @@
 <p align="center">
-  <!-- TODO: replace with a demo GIF of the GUI (assets/demo.gif) -->
-  <img src="https://placehold.co/960x400/1b1b1b/cccccc?text=AssetExplorer+demo+GIF" alt="Demo GIF placeholder" width="960">
+  <img src="assets/demo.gif" alt="AssetExplorer vs AssetStudio indexing speed" width="960">
 </p>
 
 # AssetExplorer
