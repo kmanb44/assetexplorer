@@ -11,127 +11,106 @@
 <meta property="og:url" content="https://assetexplorer.kman.fyi/">
 <style>
 :root{
-  --bg:#07090d;--bg2:#0d1117;--fg:#e8eef6;--muted:#93a0b2;--card:rgba(255,255,255,.04);--line:rgba(255,255,255,.09);
-  --a:#5ab0ff;--b:#a67bff;--ok:#3ddc84;--slow:#ff6b6b;--accent-fg:#06101e;--glow:.35;
+  --bg:#ffffff;--bg2:#f6f7f9;--fg:#1a1d23;--muted:#5b6472;--line:#e1e4e9;
+  --a:#2557d6;--a-fg:#fff;--ok:#1f8a4c;--slow:#9aa3b0;
 }
-@media (prefers-color-scheme:light){:root{
-  --bg:#f6f8fb;--bg2:#fff;--fg:#14181f;--muted:#566173;--card:rgba(20,30,50,.04);--line:rgba(20,30,50,.12);
-  --a:#1f6feb;--b:#7c4dff;--ok:#16a34a;--slow:#dc2626;--accent-fg:#fff;--glow:.18}}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111317;--bg2:#181b20;--fg:#e7e9ed;--muted:#9aa2af;--line:#2a2e36;
+  --a:#6b9bff;--a-fg:#0c1220;--ok:#4cc27f;--slow:#5a6270}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 a{color:var(--a)}
 code,pre,.mono{font-family:ui-monospace,SFMono-Regular,"Cascadia Code",Consolas,monospace}
-.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
-.grad{background:linear-gradient(100deg,var(--a),var(--b));-webkit-background-clip:text;background-clip:text;color:transparent}
-
-/* background glow + grid */
-body::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;
-  background:radial-gradient(900px 500px at 15% -10%,rgba(90,176,255,var(--glow)),transparent 60%),
-             radial-gradient(800px 500px at 90% 0%,rgba(166,123,255,var(--glow)),transparent 60%)}
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.5;
-  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);
-  background-size:56px 56px;
-  -webkit-mask-image:radial-gradient(ellipse at 50% 0%,#000 0,transparent 70%);mask-image:radial-gradient(ellipse at 50% 0%,#000 0,transparent 70%)}
+code{font-size:.9em;background:var(--bg2);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre code{background:none;border:0;padding:0;font-size:inherit}
+.wrap{max-width:960px;margin:0 auto;padding:0 20px}
 
 /* nav */
-nav{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;justify-content:space-between;align-items:center;height:58px}
-nav b{font-size:1.05rem;letter-spacing:-.01em}
-nav .links a{margin-left:20px;text-decoration:none;color:var(--muted);font-size:.93rem;transition:color .15s}
+nav{border-bottom:1px solid var(--line);background:var(--bg)}
+nav .wrap{display:flex;justify-content:space-between;align-items:center;height:56px}
+nav b{font-size:1.05rem}
+nav .links a{margin-left:22px;text-decoration:none;color:var(--muted);font-size:.93rem}
 nav .links a:hover{color:var(--fg)}
 @media(max-width:620px){nav .links a:not(.gh){display:none}}
 
 /* hero */
-.hero{text-align:center;padding:84px 0 36px}
-.pill{display:inline-flex;gap:8px;align-items:center;padding:5px 14px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--muted);font-size:.85rem}
-.pill i{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
-h1{font-size:clamp(2.3rem,7vw,4.4rem);line-height:1.04;letter-spacing:-.035em;margin:22px 0 18px}
-.lead{color:var(--muted);font-size:1.18rem;max-width:660px;margin:0 auto 32px}
-.btn{display:inline-block;padding:12px 24px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--card);margin:5px;transition:transform .15s,border-color .15s}
-.btn:hover{transform:translateY(-2px);border-color:var(--a)}
-.btn.primary{background:linear-gradient(100deg,var(--a),var(--b));color:var(--accent-fg);border:0;box-shadow:0 8px 30px -8px var(--a)}
-.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:26px}
-.chips span{font-size:.8rem;padding:3px 11px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
-
-.shot{position:relative;margin:44px 0 0;border-radius:16px;padding:1px;background:linear-gradient(135deg,var(--a),transparent 40%,var(--b))}
-.shot img{display:block;width:100%;border-radius:15px;background:var(--bg2)}
+.hero{padding:64px 0 24px}
+.meta{color:var(--muted);font-size:.9rem;margin:0 0 14px}
+h1{font-size:clamp(2.1rem,5.5vw,3.2rem);line-height:1.12;letter-spacing:-.02em;margin:0 0 16px;max-width:720px}
+.lead{color:var(--muted);font-size:1.12rem;max-width:640px;margin:0 0 26px}
+.btn{display:inline-block;padding:10px 18px;border-radius:6px;font-weight:600;font-size:.95rem;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:var(--bg);margin:0 8px 8px 0}
+.btn:hover{background:var(--bg2)}
+.btn.primary{background:var(--a);color:var(--a-fg);border-color:var(--a)}
+.btn.primary:hover{opacity:.9;background:var(--a)}
+.shot{margin:36px 0 0}
+.shot img{display:block;width:100%;border-radius:8px;border:1px solid var(--line);background:var(--bg2)}
 
 /* sections */
-section{padding:34px 0}
-.eyebrow{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--a);font-weight:700}
-h2{font-size:clamp(1.6rem,4vw,2.3rem);letter-spacing:-.025em;line-height:1.15;margin:8px 0 14px}
-.sub{color:var(--muted);max-width:640px;margin:0 0 28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;transition:transform .2s,border-color .2s}
-.card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--a) 60%,var(--line))}
-.card h3{margin:0 0 6px;font-size:1.02rem}
-.card p{margin:0;color:var(--muted);font-size:.94rem}
-.ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;margin-bottom:12px;font-size:1rem;
-  background:linear-gradient(135deg,color-mix(in srgb,var(--a) 28%,transparent),color-mix(in srgb,var(--b) 28%,transparent));border:1px solid var(--line)}
+section{padding:44px 0;border-top:1px solid var(--line)}
+.hero + section{margin-top:24px}
+.eyebrow{font-size:.8rem;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+h2{font-size:1.65rem;letter-spacing:-.01em;line-height:1.25;margin:6px 0 12px}
+.sub{color:var(--muted);max-width:640px;margin:0 0 24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:8px;padding:18px;background:var(--bg)}
+.card h3{margin:0 0 6px;font-size:1rem}
+.card p{margin:0;color:var(--muted);font-size:.93rem}
 
 /* benchmark */
-.bench{border:1px solid var(--line);border-radius:18px;padding:28px;background:var(--card)}
-.row{margin:18px 0}
-.row .lab{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:7px;color:var(--muted)}
+.bench{border:1px solid var(--line);border-radius:8px;padding:24px;background:var(--bg2)}
+.row{margin:16px 0}
+.row .lab{display:flex;justify-content:space-between;font-size:.92rem;margin-bottom:6px;color:var(--muted)}
 .row .lab b{color:var(--fg)}
-.track{height:34px;border-radius:9px;background:rgba(127,127,127,.12);overflow:hidden}
-.bar{height:100%;width:0;border-radius:9px;display:flex;align-items:center;justify-content:flex-end;padding-right:12px;font-weight:700;font-size:.9rem;color:#06101e;transition:width 1.4s cubic-bezier(.2,.8,.2,1)}
-.bar.fast{background:linear-gradient(90deg,var(--ok),#8cf0b8)}
-.bar.slow{background:linear-gradient(90deg,#ff8a8a,var(--slow))}
-.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px}
-.big .x{font-size:clamp(2.6rem,8vw,4rem);font-weight:800;letter-spacing:-.04em;line-height:1}
+.track{height:30px;border-radius:4px;background:var(--line);overflow:hidden}
+.bar{height:100%;width:0;display:flex;align-items:center;justify-content:flex-end;padding-right:10px;font-weight:600;font-size:.88rem;color:#fff;transition:width 1s ease-out}
+.bar.fast{background:var(--ok)}
+.bar.slow{background:var(--slow)}
+.big{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.big .x{font-size:2.6rem;font-weight:700;letter-spacing:-.02em;line-height:1}
 .big span{color:var(--muted)}
-.fine{color:var(--muted);font-size:.84rem;margin:18px 0 0}
+.fine{color:var(--muted);font-size:.84rem;margin:16px 0 0}
 
 /* architecture */
 .arch{display:grid;gap:12px;grid-template-columns:1fr 1fr;margin:6px 0 4px}
 .arch .core{grid-column:1/-1}
-.node{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--card);font-size:.9rem}
-.node b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:.88rem;color:var(--a);margin-bottom:2px}
-.node.core{border-color:color-mix(in srgb,var(--b) 55%,var(--line))}
-.node.core b{color:var(--b)}
+.node{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:var(--bg);font-size:.9rem}
+.node b{display:block;font-family:ui-monospace,Consolas,monospace;font-size:.88rem;margin-bottom:2px}
 .node span{color:var(--muted)}
-.link{grid-column:1/-1;text-align:center;color:var(--muted);font-size:.8rem;letter-spacing:.1em}
+.link{grid-column:1/-1;text-align:center;color:var(--muted);font-size:.82rem}
 @media(max-width:560px){.arch{grid-template-columns:1fr}}
 
 /* code */
-pre{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:18px;overflow-x:auto;font-size:.86rem;line-height:1.6;margin:0}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;font-size:.86rem;line-height:1.6;margin:0}
 pre .c{color:var(--muted)}pre .p{color:var(--ok)}
-.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.dl{display:flex;flex-wrap:wrap;margin-bottom:8px}
 .note{color:var(--muted);font-size:.9rem}
-footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;color:var(--muted);font-size:.86rem}
-
-/* reveal */
-.rv{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}
-.rv.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.bar{transition:none}html{scroll-behavior:auto}}
+footer{border-top:1px solid var(--line);margin-top:20px;padding:28px 0 44px;color:var(--muted);font-size:.86rem}
+@media(prefers-reduced-motion:reduce){.bar{transition:none}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <nav><div class="wrap">
-  <b><span class="grad">Asset</span>Explorer</b>
+  <b>AssetExplorer</b>
   <span class="links"><a href="#benchmark">Benchmark</a><a href="#hood">Under the hood</a><a href="#features">Features</a><a href="#download">Download</a><a class="gh" href="https://github.com/kmanb44/assetexplorer">GitHub</a></span>
 </div></nav>
 
 <div class="wrap">
 <header class="hero">
-  <span class="pill"><i></i> Open source · GPL-3.0 · Windows, Linux, macOS</span>
-  <h1>Crack open Unity builds.<br><span class="grad">~6&times; faster.</span></h1>
+  <p class="meta">Open source &middot; GPL-3.0 &middot; Windows, Linux, macOS</p>
+  <h1>Browse and extract assets from Unity builds, about 6&times; faster.</h1>
   <p class="lead">Browse and extract textures, sprites, audio, meshes and whole scenes from Unity games. One native Rust binary: a GPU-rendered desktop GUI and a scriptable CLI.</p>
   <a class="btn primary" href="https://github.com/kmanb44/assetexplorer/releases/latest">Download latest release</a>
   <a class="btn" href="https://github.com/kmanb44/assetexplorer">View on GitHub</a>
-  <div class="chips"><span>Rust</span><span>eframe / wgpu</span><span>rayon</span><span>no .NET</span><span>no Electron</span></div>
-  <div class="shot rv"><img src="demo.gif" alt="AssetExplorer indexing a game side by side with AssetStudioMod" loading="lazy"></div>
+  <div class="shot"><img src="demo.gif" alt="AssetExplorer indexing a game side by side with AssetStudioMod" loading="lazy"></div>
 </header>
 
-<section id="benchmark" class="rv">
+<section id="benchmark">
   <div class="eyebrow">Benchmark</div>
   <h2>Indexing a 10 GB game, side by side</h2>
   <p class="sub">Same PC, same game, same task: index the whole build until the asset list is ready.</p>
   <div class="bench">
-    <div class="big"><div class="x grad">5.9&times;</div><span>faster than AssetStudioMod</span></div>
+    <div class="big"><div class="x">5.9&times;</div><span>faster than AssetStudioMod</span></div>
     <div class="row"><div class="lab"><b>AssetExplorer (Rust)</b><span class="mono">4.9 s</span></div>
       <div class="track"><div class="bar fast" data-w="17">4.9 s</div></div></div>
     <div class="row"><div class="lab"><b>AssetStudioMod (C#)</b><span class="mono">28.8 s</span></div>
@@ -140,25 +119,25 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;colo
   </div>
 </section>
 
-<section id="hood" class="rv">
+<section id="hood">
   <div class="eyebrow">Under the hood</div>
   <h2>Built like a Rust project should be</h2>
   <p class="sub">A small workspace with one rule: all the real logic lives in a UI-free core, and the frontends stay thin.</p>
   <div class="arch">
-    <div class="node core core"><b>assetexplorer-core</b><span>Parsing, decoding and export. Synchronous API, <code>rayon</code> for data-parallel work, typed errors. No UI dependencies, ever.</span></div>
+    <div class="node core"><b>assetexplorer-core</b><span>Parsing, decoding and export. Synchronous API, <code>rayon</code> for data-parallel work, typed errors. No UI dependencies, ever.</span></div>
     <div class="link">&uarr; both depend on core, never the reverse &uarr;</div>
     <div class="node"><b>assetexplorer-gui</b><span>eframe/egui rendered through <code>wgpu</code>. Virtualized asset table, 3D orbit viewer, audio playback.</span></div>
     <div class="node"><b>assetexplorer (cli)</b><span><code>clap</code> frontend for scripting: inspect, export and scene commands, with JSON output.</span></div>
   </div>
-  <div class="grid" style="margin-top:14px">
-    <div class="card"><div class="ico">&#9889;</div><h3>Parallel and lazy</h3><p><code>walkdir</code> + <code>rayon</code> index files in parallel. Opening reads only metadata; textures, audio and meshes are decoded on demand, and bundle resources are decompressed on first use.</p></div>
-    <div class="card"><div class="ico">&#128737;</div><h3>Hostile-input safe</h3><p>Game files are untrusted. No <code>unwrap</code> on file-derived offsets, checked arithmetic, capped allocations, and panics inside third-party decoders are contained. A bad file yields an <code>Err</code>, not a crash.</p></div>
-    <div class="card"><div class="ico">&#127912;</div><h3>A UI that never blocks</h3><p>Indexing, preview decoding, export and scene assembly run on background threads and report over <code>mpsc</code> channels. Stale previews are dropped by request token. 100k+ rows stay smooth.</p></div>
-    <div class="card"><div class="ico">&#128230;</div><h3>One binary, three platforms</h3><p>No runtime, no .NET, no web view. Prebuilt for Windows x64, Linux x64, and macOS on Apple Silicon and Intel.</p></div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>Parallel and lazy</h3><p><code>walkdir</code> + <code>rayon</code> index files in parallel. Opening reads only metadata; textures, audio and meshes are decoded on demand, and bundle resources are decompressed on first use.</p></div>
+    <div class="card"><h3>Hostile-input safe</h3><p>Game files are untrusted. No <code>unwrap</code> on file-derived offsets, checked arithmetic, capped allocations, and panics inside third-party decoders are contained. A bad file yields an <code>Err</code>, not a crash.</p></div>
+    <div class="card"><h3>A UI that never blocks</h3><p>Indexing, preview decoding, export and scene assembly run on background threads and report over <code>mpsc</code> channels. Stale previews are dropped by request token. 100k+ rows stay smooth.</p></div>
+    <div class="card"><h3>One binary, three platforms</h3><p>No runtime, no .NET, no web view. Prebuilt for Windows x64, Linux x64, and macOS on Apple Silicon and Intel.</p></div>
   </div>
 </section>
 
-<section id="features" class="rv">
+<section id="features">
   <div class="eyebrow">Features</div>
   <h2>What it extracts</h2>
   <div class="grid">
@@ -172,7 +151,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;colo
   <p class="note" style="margin-top:16px">Unity 5.x through 6000.x serialized files, UnityFS bundles (LZ4/LZMA), split files, and stripped builds via AssetRipper .tpk type-tree packages.</p>
 </section>
 
-<section id="download" class="rv">
+<section id="download">
   <div class="eyebrow">Download</div>
   <h2>Grab a build</h2>
   <div class="dl">
@@ -183,7 +162,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;colo
   <p class="note">Each archive contains <code>assetexplorer</code> (CLI) and <code>assetexplorer-gui</code>. Binaries aren't code-signed yet: on Windows choose <b>More info &rarr; Run anyway</b>; on macOS right-click and choose <b>Open</b>.</p>
 </section>
 
-<section id="cli" class="rv">
+<section id="cli">
   <div class="eyebrow">CLI</div>
   <h2>Scriptable from the terminal</h2>
 <pre><code><span class="c"># Summary counts plus an object table</span>
@@ -196,7 +175,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;colo
 <span class="p">$</span> assetexplorer scene "Game/Game_Data" --file level0 -o level0.glb</code></pre>
 </section>
 
-<section id="use" class="rv">
+<section id="use">
   <div class="eyebrow">Intended use</div>
   <h2>Use it on games you own</h2>
   <p class="sub" style="margin-bottom:0">AssetExplorer is for modding, preservation, interoperability and studying games you own or are licensed to use. Game assets belong to their creators and are usually covered by the game's license or EULA, and many licenses restrict extracting or redistributing them. Check yours, and don't use this tool to pirate, redistribute or resell other people's work. You are responsible for how you use it.</p>
@@ -210,12 +189,12 @@ footer{border-top:1px solid var(--line);margin-top:56px;padding:30px 0 44px;colo
 
 <script>
 (function(){
-  var els=document.querySelectorAll('.rv'),bars=document.querySelectorAll('.bar');
+  var sec=document.getElementById('benchmark'),bars=document.querySelectorAll('.bar');
   function setBars(){bars.forEach(function(b){b.style.width=b.dataset.w+'%'})}
-  if(!('IntersectionObserver' in window)){els.forEach(function(e){e.classList.add('in')});setBars();return}
+  if(!('IntersectionObserver' in window)){setBars();return}
   var io=new IntersectionObserver(function(es){es.forEach(function(e){
-    if(e.isIntersecting){e.target.classList.add('in');if(e.target.id==='benchmark')setBars();io.unobserve(e.target)}})},{threshold:.15});
-  els.forEach(function(e){io.observe(e)});
+    if(e.isIntersecting){setBars();io.disconnect()}})},{threshold:.2});
+  io.observe(sec);
 })();
 </script>
 </body>
