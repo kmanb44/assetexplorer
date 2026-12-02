@@ -29,6 +29,28 @@ GUI and a scriptable CLI.
 > use this tool to pirate, redistribute or resell other people's work. You are
 > responsible for how you use it.
 
+```sh
+assetexplorer inspect "Game/Game_Data" --type Texture2D --name wall
+assetexplorer export "Game/Game_Data" -o out/ --type AudioClip
+```
+
+Index time and peak RAM against AssetStudioMod's CLI (v0.20.0, `-m info`),
+on one machine (Ryzen 9 5900X, 32 GB RAM, SSD, Windows 10). Warm disk cache,
+mean of 3 runs. AssetExplorer is v0.1.1 with a name filter that matches
+nothing, so only indexing is timed.
+
+| Game (data size) | AssetExplorer | AssetStudioMod CLI |
+|---|---|---|
+| Lethal Company (1.56 GB) | 0.26 s / 68 MB | 1.91 s / 316 MB |
+| Among Us (0.98 GB) | 0.97 s / 612 MB | 8.39 s / 2,635 MB |
+| Hollow Knight (4.83 GB) | 4.34 s / 708 MB | 7.91 s / 1,689 MB |
+| Outer Wilds (10.82 GB) | 5.05 s / 2,406 MB | 11.35 s / 1,868 MB |
+
+AssetExplorer is faster on all four. It uses less memory on three, and more on
+Outer Wilds. The two tools don't do identical work: `info` loads files and
+counts exportable assets. The demo GIF above compares the two GUIs on Outer
+Wilds (4.9 s vs 28.8 s).
+
 - **Fast**: files are indexed in parallel with `rayon`. Only metadata is read
   on open, and payloads are decoded on demand.
 - **Safe on hostile input**: game files are treated as untrusted. Bad offsets,
